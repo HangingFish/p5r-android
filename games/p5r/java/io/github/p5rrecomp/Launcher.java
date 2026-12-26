@@ -193,6 +193,8 @@ public class Launcher extends Activity {
     private static boolean sGameLaunchedInProcess = false;
     private boolean hasPausedOnce = false;
     private boolean launchingGame = false;
+    static final String EXTRA_FROM_GAME = "from_game";
+    private boolean quickBootPending = false;
     private P5Views.IntroOverlayView introOverlay;
     private P5Views.LaunchSlashOverlayView launchOverlay;
 
@@ -611,6 +613,8 @@ public class Launcher extends Activity {
         P5Feedback.setHapticsEnabled(launcherHapticsEnabled());
         initOptions();
         boolean playIntro = (state == null);
+        quickBootPending = state == null && !sGameLaunchedInProcess
+                && !getIntent().getBooleanExtra(EXTRA_FROM_GAME, false);
         buildUi(playIntro);
         loadWallpaper();
         if (playIntro && Build.VERSION.SDK_INT >= 31) {
@@ -672,6 +676,10 @@ public class Launcher extends Activity {
         hideSystemBars();
         refresh();
         refreshAchievementsBadge();
+        if (quickBootPending) {
+            quickBootPending = false;
+            offerQuickBoot();
+        }
         if (hasPhysicalGamepad() && !controllerMode) {
             setControllerMode(true);
         }
@@ -852,6 +860,11 @@ public class Launcher extends Activity {
                 new String[] {"1", "0"},
                 new String[] {"NO", "SÍ"},
                 new String[] {"OFF", "ON"}, 1, false));
+        options.add(new Option(TAB_FILES, "NX_QUICK_BOOT",
+                "Arranque rápido", "Quick Boot",
+                "Abre el juego directamente al iniciar la app",
+                "Start the game as soon as the app opens",
+                new String[] {"0", "1"}, new String[] {"NO", "SÍ"}, new String[] {"OFF", "ON"}, 0, false));
         options.add(new Option(TAB_FILES, "NX_CHEAT_CONFIDANT",
                 "Confidentes", "Confidant Boost",
                 "Solo para la version 1.0.0 del juego",
@@ -1818,7 +1831,8 @@ public class Launcher extends Activity {
                     public void onClick(View v) { PhantomMenu.show(Launcher.this); }
                 }, null, null, false);
 
-        for (String key : new String[] {"NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP"}) {
+        for (String key : new String[] {"NX_QUICK_BOOT",
+                "NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP"}) {
             Option boostOpt = findOption(key);
             if (boostOpt != null) addOptionRow(list, boostOpt);
         }
@@ -2881,6 +2895,26 @@ public class Launcher extends Activity {
                 overridePendingTransition(0, 0);
             }
         });
+    }
+
+    // A short window to cancel, so the settings stay reachable with Quick Boot on.
+    private void offerQuickBoot() {
+        Option o = findOption("NX_QUICK_BOOT");
+        if (o == null || o.pick != 1 || !hasAccess() || gameUri() == null
+                || !gameReadable() || !hasKeys() || !prepared()) return;
+        final android.app.AlertDialog wait = new android.app.AlertDialog.Builder(this,
+                android.R.style.Theme_Material_Dialog_Alert)
+                .setMessage(t("Arranque rápido: iniciando el juego…", "Quick Boot: starting the game…"))
+                .setNegativeButton(t("Cancelar", "Cancel"), null)
+                .show();
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || isDestroyed() || !wait.isShowing()) return;
+                wait.dismiss();
+                launchGameWithSlash();
+            }
+        }, 2500);
     }
 
     private void onPlayClicked() {

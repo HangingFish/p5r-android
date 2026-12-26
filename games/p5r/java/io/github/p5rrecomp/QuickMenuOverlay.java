@@ -1796,6 +1796,7 @@ public final class QuickMenuOverlay {
                 }
                 try {
                     Intent i = new Intent(activity, Launcher.class);
+                    i.putExtra(Launcher.EXTRA_FROM_GAME, true);
                     i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     activity.startActivity(i);
                 } catch (Throwable t) {
