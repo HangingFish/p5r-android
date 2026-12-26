@@ -19,6 +19,7 @@ namespace fs = std::filesystem;
 
 #if NX_NCE
 #include "game_image.h"
+#include "mod_order.h"
 #include "nce/nce.h"
 #include "nce/nso.h"
 #else
@@ -171,13 +172,22 @@ void boot() {
         fs::path root = fs::u8path(plat::data_root()) / "mods";
         if (fs::is_regular_file(root / "exefs" / fs::u8path(name), ec))
             return (root / "exefs" / fs::u8path(name)).string();
+        // Enabled mods only ('_' or '.' = off), in load order; the last one wins, as with romfs.
+        std::vector<fs::path> dirs;
         if (fs::is_directory(root, ec)) {
             for (auto& e : fs::directory_iterator(root, ec)) {
-                if (e.is_directory(ec)) {
-                    fs::path candidate = e.path() / "exefs" / fs::u8path(name);
-                    if (fs::is_regular_file(candidate, ec)) return candidate.string();
-                }
+                const std::string dir = e.path().filename().string();
+                if (e.is_directory(ec) && dir[0] != '_' && dir[0] != '.') dirs.push_back(e.path());
             }
+        }
+        std::sort(dirs.begin(), dirs.end());
+        const auto order = nx::read_mod_order(root);
+        std::stable_sort(dirs.begin(), dirs.end(), [&](const fs::path& a, const fs::path& b) {
+            return nx::mod_rank(order, a) < nx::mod_rank(order, b);
+        });
+        for (auto it = dirs.rbegin(); it != dirs.rend(); ++it) {
+            const fs::path candidate = *it / "exefs" / fs::u8path(name);
+            if (fs::is_regular_file(candidate, ec)) return candidate.string();
         }
         return {};
     };

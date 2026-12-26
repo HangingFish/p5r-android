@@ -25,6 +25,7 @@
 #include <nx/runtime.h>
 
 #include "game_image.h"
+#include "mod_order.h"
 #include "platform.h"
 #include "users.h"
 
@@ -787,6 +788,16 @@ void scan_mods() {
 
     std::sort(found.begin(), found.end());
     found.erase(std::unique(found.begin(), found.end()), found.end());
+
+    // Load order chosen in the launcher. Atmosphere and mods/romfs stay lowest.
+    if (const auto order = nx::read_mod_order(root); !order.empty()) {
+        auto rank = [&](const fs::path& p) -> long {
+            const fs::path dir = p.filename() == "romfs" ? p.parent_path() : p;
+            return dir.parent_path() == root ? nx::mod_rank(order, dir) : -1;
+        };
+        std::stable_sort(found.begin(), found.end(),
+                         [&](const fs::path& a, const fs::path& b) { return rank(a) < rank(b); });
+    }
     g_mod_roots = std::move(found);
     for (auto& r : g_mod_roots) log("fs: mod active: %s", r.string().c_str());
 
