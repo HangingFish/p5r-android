@@ -70,7 +70,8 @@ public class Launcher extends Activity {
     static final int TAB_COUNT = 5;
 
     static final int PICK_ZIP = 1, PICK_FOLDER = 2, PICK_GAME = 3, PICK_KEYS = 4,
-            PICK_ICON = 5, PREPARE = 6, PICK_CPK = 7, PICK_DRIVER = 8, PICK_WALLPAPER = 9;
+            PICK_ICON = 5, PREPARE = 6, PICK_CPK = 7, PICK_DRIVER = 8, PICK_WALLPAPER = 9,
+            PICK_MOD = 10;
 
     static final class Option {
         final int tab;
@@ -1776,6 +1777,15 @@ public class Launcher extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) { askPackShaders(); }
+                }, null, null, false);
+
+        addActionRow(list,
+                "Mods",
+                t("Activa, ordena e importa mods", "Turn mods on or off, reorder and import them"),
+                t("ADMINISTRAR", "MANAGE"),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) { ModManager.show(Launcher.this); }
                 }, null, null, false);
 
         tagSubTabFrom(list, filesDataStart, 0);
@@ -3621,6 +3631,10 @@ public class Launcher extends Activity {
         }
         if (request == PICK_ICON) {
             onIconPicked(data.getData());
+            return;
+        }
+        if (request == PICK_MOD) {
+            ModManager.importZip(this, data.getData());
             return;
         }
         if (request == PICK_WALLPAPER) {
