@@ -818,6 +818,21 @@ public final class QuickMenuOverlay {
                     }
                 });
 
+        // ---- CONFIDANTS ----
+        List<Confidants.Entry> links = Confidants.read(t("MÁX", "MAX"), t("Historia", "Story"),
+                t("¡LISTO!", "READY!"), t("faltan", "to go"));
+        if (!links.isEmpty()) {
+            addSectionHeader(list, t("CONFIDENTES", "CONFIDANTS"));
+            for (Confidants.Entry e : links) {
+                TextView line = new TextView(activity);
+                line.setText(e.name + "\n" + e.progress);
+                line.setTextColor(P5Theme.PAPER_WHITE);
+                line.setTextSize(11f);
+                line.setPadding(dp(6), dp(3), dp(4), dp(3));
+                list.addView(line);
+            }
+        }
+
         // ---- DISPLAY ----
         addSectionHeader(list, t("PANTALLA", "DISPLAY"));
 

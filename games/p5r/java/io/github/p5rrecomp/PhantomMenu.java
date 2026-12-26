@@ -23,7 +23,7 @@ import java.util.Map;
 
 /** Extra P5-style screen for mods and cheats. The launcher rows and the Mods dialog stay as they are. */
 final class PhantomMenu {
-    private static final int TAB_MODS = 0, TAB_CHEATS = 1;
+    private static final int TAB_MODS = 0, TAB_CHEATS = 1, TAB_LINKS = 2;
     private static final String[] CHEATS = {"NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP"};
 
     private static PhantomMenu current;
@@ -80,12 +80,12 @@ final class PhantomMenu {
         title.setRotation(-3f);
         header.addView(title);
         header.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1f));
-        tabs = new P5Views.SubTabBar(act, new String[] {"MODS", act.t("TRUCOS", "CHEATS")}, TAB_MODS,
+        tabs = new P5Views.SubTabBar(act, new String[] {"MODS", act.t("TRUCOS", "CHEATS"), "LINKS"}, TAB_MODS,
                 new P5Views.SubTabBar.OnSubTabListener() {
                     @Override
                     public void onPick(int index) { pickTab(index); }
                 });
-        header.addView(tabs, new LinearLayout.LayoutParams(act.dp(240), ViewGroup.LayoutParams.WRAP_CONTENT));
+        header.addView(tabs, new LinearLayout.LayoutParams(act.dp(320), ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(header);
 
         list = new LinearLayout(act);
@@ -145,11 +145,15 @@ final class PhantomMenu {
         list.removeAllViews();
         rows.clear();
         if (tab == TAB_MODS) renderMods();
-        else renderCheats();
+        else if (tab == TAB_CHEATS) renderCheats();
+        else renderLinks();
         importButton.setVisibility(tab == TAB_MODS ? View.VISIBLE : View.GONE);
         hint.setText(tab == TAB_MODS
                 ? act.t("Gana el mod de abajo · se aplica al iniciar el juego · X/Y mueve · L1/R1 pestaña",
                         "Lower mod wins · applies at next game start · X/Y move · L1/R1 tab")
+                : tab == TAB_LINKS
+                ? act.t("De tu última partida · solo versión 1.0.0 · L1/R1 pestaña",
+                        "From your last play · game version 1.0.0 only · L1/R1 tab")
                 : act.t("Solo para la versión 1.0.0 del juego · L1/R1 pestaña",
                         "For game version 1.0.0 only · L1/R1 tab"));
         focus = Math.max(0, Math.min(focus, rows.size() - 1));
@@ -216,6 +220,25 @@ final class PhantomMenu {
         }
     }
 
+    private void renderLinks() {
+        List<Confidants.Entry> links = Confidants.read(act);
+        if (links.isEmpty()) {
+            list.addView(label(act.t("Aún no hay datos. Carga una partida primero.",
+                    "Nothing yet. Load a save in the game first."), 14, P5Theme.PAPER_WHITE));
+        }
+        for (Confidants.Entry e : links) {
+            P5Views.AngledRowLayout view = new P5Views.AngledRowLayout(act);
+            TextView name = label(e.name, 16, P5Theme.PAPER_WHITE);
+            name.setTypeface(P5Theme.condensedBold());
+            view.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            view.addView(label(e.progress, 13, P5Theme.PAPER_WHITE));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = act.dp(6);
+            list.addView(view, lp);
+        }
+    }
+
     // Rebuilding inside a control's own callback would detach it mid-event.
     private void renderLater() {
         list.post(new Runnable() {
@@ -278,13 +301,19 @@ final class PhantomMenu {
             return true;
         }
         if (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1) {
-            if (down) pickTab(code == KeyEvent.KEYCODE_BUTTON_L1 ? TAB_MODS : TAB_CHEATS);
+            if (down) {
+                int step = code == KeyEvent.KEYCODE_BUTTON_L1 ? -1 : 1;
+                pickTab(Math.max(TAB_MODS, Math.min(TAB_LINKS, tab + step)));
+            }
             return true;
         }
         boolean vertical = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN;
         boolean horizontal = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT;
         boolean move = code == KeyEvent.KEYCODE_BUTTON_X || code == KeyEvent.KEYCODE_BUTTON_Y;
         if (!vertical && !horizontal && !move && !P5Views.isConfirmKey(code)) return false;
+        if (down && tab == TAB_LINKS && vertical) {
+            scroll.smoothScrollBy(0, act.dp(code == KeyEvent.KEYCODE_DPAD_UP ? -80 : 80));
+        }
         if (!down || rows.isEmpty()) return true;
         Row row = rows.get(focus);
         if (vertical) {

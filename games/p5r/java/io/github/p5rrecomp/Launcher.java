@@ -2052,6 +2052,18 @@ public class Launcher extends Activity {
         int filesAboutStart = list.getChildCount();
 
         addActionRow(list,
+                t("Fork de HangingFish", "HangingFish's Fork"),
+                t("Mantenido por HangingFish (HangingFish/p5r-android)",
+                        "Maintained by HangingFish (HangingFish/p5r-android)"),
+                "GITHUB",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openExternalUrl("https://github.com/HangingFish/p5r-android");
+                    }
+                }, null, null, true);
+
+        addActionRow(list,
                 t("Persona 5 Royal Android - Fork optimizado (", "Persona 5 Royal Android - Optimized Fork (")
                         + buildVersionShort() + ")",
                 t("Mantenido y optimizado por Chakeyy · Licencia GPL-3.0 (Chakeyy/p5r-android)",
@@ -3551,7 +3563,7 @@ public class Launcher extends Activity {
     }
 
     private String buildVersionStamp() {
-        return buildVersionShort() + t(" · por Chakeyy", " · by Chakeyy");
+        return buildVersionShort() + t(" · por HangingFish", " · by HangingFish");
     }
 
     private void openExternalUrl(String url) {
