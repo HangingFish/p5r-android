@@ -381,9 +381,75 @@ struct MeshBoundsSlot {
     uint8_t static_streak = 0;
 };
 
+// Boosts. Each spot is the one a public 1.0.0 cheat rewrites; a multiplier is a single instruction there, so it can
+// change while the game runs. A spot that does not hold the expected instruction is left alone.
+struct BoostSite {
+    int boost;  // index into kBoostKeys
+    uint32_t offset, original, alternate;
+    bool adds;  // true: rd = base + gain (only shifts of the gain); false: rd = gain
+    uint32_t rd, base, gain;
+    uint64_t at;
+    uint32_t now;
+};
+static BoostSite g_sites[] = {
+    {0, 0x858DB4, 0x2A0103F4u, 0, false, 20, 1, 1, 0, 0},           // confidant points
+    {1, 0xE37194, 0x2A0003F8u, 0, false, 24, 0, 0, 0, 0},           // social stat points
+    {2, 0x679790, 0x0B080014u, 0x0B000114u, true, 20, 0, 8, 0, 0},  // character EXP
+    {2, 0x88FCA4, 0x0B010108u, 0x0B080028u, true, 8, 8, 1, 0, 0},   // Persona EXP
+};
+
+static uint32_t boost_code(const BoostSite& s, int percent) {  // 0: the game's own instruction
+    const uint32_t add = 0x0B000000u | s.gain << 16 | s.base << 5 | s.rd;
+    if (s.adds) {
+        if (percent == 200) return add | 1u << 10;                  // lsl #1
+        if (percent == 400) return add | 2u << 10;                  // lsl #2
+    } else {
+        if (percent == 150) return add | 2u << 22 | 1u << 10;       // asr #1
+        if (percent == 200) return add;
+        if (percent == 300) return add | 1u << 10;                  // lsl #1
+    }
+    return 0;
+}
+
+static void update_boosts() {  // game thread, once per frame
+    for (BoostSite& s : g_sites) {
+        if (!s.at) continue;
+        const uint32_t code = boost_code(s, g_boost_percent[s.boost].load(std::memory_order_relaxed));
+        const uint32_t want = code ? code : s.original;
+        if (want != s.now && patch_code(s.at, s.now, want)) {
+            s.now = want;
+            log("p5r: %s: main+%x is now %08x", kBoostKeys[s.boost], s.offset, want);
+        }
+    }
+}
+
+static void init_boosts(uint64_t base) {
+    const char* build = std::getenv("NX_MAIN_BUILD");
+    if (!build || std::strncmp(build, "708BCACA873EA32B", 16) != 0) {
+        log("p5r: boosts: not made for this game build (%s)", build ? build : "unknown");
+        return;
+    }
+    for (BoostSite& s : g_sites) {
+        const uint32_t found = ld<uint32_t>(base + s.offset);
+        if (found != s.original && (!s.alternate || found != s.alternate)) {
+            log("p5r: %s unavailable: found %08x at main+%x", kBoostKeys[s.boost], found, s.offset);
+            continue;
+        }
+        s.at = base + s.offset;
+        s.original = s.now = found;
+        log("p5r: %s ready at main+%x", kBoostKeys[s.boost], s.offset);
+    }
+    for (int i = 0; i < 3; i++) {
+        const char* v = std::getenv(kBoostKeys[i]);
+        g_boost_percent[i].store(v ? std::atoi(v) : 0);
+    }
+    update_boosts();
+}
+
 void interval_setter_hook(CPU& c) {
     scan_tasks();
     p5r_ach::tick();
+    update_boosts();
     const uint64_t period = game_clock();
     frame_origin();
     const int now = target_fps();
@@ -732,6 +798,7 @@ void game::after_init() {
     const LoadedModule* m = module_at(find_symbol("nnMain"));
     if (m && (g_interval_setter = hook_function(m->base + 0x1048ee0, interval_setter_hook))) {
         g_main_base = m->base;
+        init_boosts(m->base);
         p5r_ach::init(m->base, m->info ? m->info->text_size : 0x13187f0u);
         const char* dc = std::getenv("NX_P5R_DIST_CULL");
         if ((std::getenv("NX_P5R_CULL_CHECK") || (dc && dc[0] == '1')) &&
