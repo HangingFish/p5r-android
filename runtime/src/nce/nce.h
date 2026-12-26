@@ -38,6 +38,8 @@ void enter(CPU& c, uint64_t target);
 // Replaces the guest function at `addr` (a module's text) with fn, called as an HLE function. Returns an address
 // where the original function can still be called with call() (its first instruction moved, then a branch back),
 // 0 if the function's first instruction cannot be moved.
+// One instruction rewritten in a module's code, only if it is `expected`.
+bool patch(uint64_t addr, uint32_t expected, uint32_t value);
 uint64_t hook(uint64_t addr, HleFn fn);
 
 // The Switch's 19.2 MHz system tick, from the host's virtual counter (what the patched mrs CNTPCT_EL0 returns).

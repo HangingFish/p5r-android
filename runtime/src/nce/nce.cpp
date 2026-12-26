@@ -709,6 +709,14 @@ void enter(CPU& c, uint64_t target) {
     b->ctx = prev;
 }
 
+bool patch(uint64_t addr, uint32_t expected, uint32_t value) {
+    std::lock_guard lk(g_regions_lock);
+    const LoadedModule* m = module_at(addr);
+    if (!m || addr - (m->base + m->info->text) >= m->info->text_size || ld<uint32_t>(addr) != expected) return false;
+    write_code(addr, &value, sizeof value);
+    return true;
+}
+
 uint64_t hook(uint64_t addr, HleFn fn) {
     std::lock_guard lk(g_regions_lock);
     const LoadedModule* m = module_at(addr);
