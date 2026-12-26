@@ -233,6 +233,15 @@ uint64_t hle_address(const char* name) { return hle_address_or(name, missing_stu
 
 const char* hle_current_name() { return t_missing_name; }
 
+bool patch_code(uint64_t addr, uint32_t expected, uint32_t value) {
+#if NX_NCE
+    return nce::patch(addr, expected, value);
+#else
+    (void)addr, (void)expected, (void)value;
+    return false;
+#endif
+}
+
 uint64_t hook_function(uint64_t addr, HleFn fn) {
 #if NX_NCE
     return nce::hook(addr, fn);

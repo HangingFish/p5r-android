@@ -2362,6 +2362,9 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nati
                    std::strcmp(kc, "NX_STICK_DEADZONE") == 0 ||
                    std::strcmp(kc, "NX_STICK_RECENTER") == 0) {
             nx::plat::input_reload_live_settings();
+        } else if (std::strncmp(kc, "NX_CHEAT_", 9) == 0) {
+            for (int i = 0; i < 3; i++)
+                if (std::strcmp(kc, nx::kBoostKeys[i]) == 0) nx::g_boost_percent[i].store(std::atoi(vc));
         } else if (std::strcmp(kc, "NX_VIBRATION") == 0) {
             g_rumble_pct.store(-1, std::memory_order_relaxed);
         } else if (std::strcmp(kc, "NX_FPS_MODE") == 0 ||

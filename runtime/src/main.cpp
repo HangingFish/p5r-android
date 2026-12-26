@@ -243,6 +243,9 @@ void boot() {
         }
         bool allow_any = std::getenv("NX_ALLOW_ANY_BUILD") || std::getenv("NX_IGNORE_VERSION");
         if (known) {
+#ifndef _WIN32
+            setenv("NX_MAIN_BUILD", have.c_str(), 1);  // for patches that fit one build only
+#endif
             log("p5r: main build %s recognized and supported", have.c_str());
         } else if (allow_any) {
             log("p5r: main build %s allowed by NX_ALLOW_ANY_BUILD switch", have.c_str());
