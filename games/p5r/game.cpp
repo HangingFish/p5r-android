@@ -423,14 +423,20 @@ static void update_boosts() {  // game thread, once per frame
     }
 }
 
-// Temporary: logs the code around the confidant points spot, to find where the game keeps them.
-static void log_confidant_code(uint64_t base) {
-    for (uint32_t off = 0x858C00; off < 0x858F00; off += 32) {
-        uint32_t w[8];
-        for (int i = 0; i < 8; i++) w[i] = ld<uint32_t>(base + off + i * 4);
-        log("p5r: cmm main+%x: %08x %08x %08x %08x %08x %08x %08x %08x", off, w[0], w[1], w[2], w[3], w[4], w[5],
-            w[6], w[7]);
+// Temporary: saves the code around the confidant points to cmm_dump.bin, to find where the game keeps them.
+static void dump_confidant_code(uint64_t base) {
+    FILE* f = plat::fopen_utf8(plat::data_root() + "/cmm_dump.bin", "wb");
+    if (!f) {
+        log("p5r: cmm dump: could not create the file");
+        return;
     }
+    size_t words = 0;
+    for (uint32_t off = 0x850000; off < 0x890000; off += 4) {
+        const uint32_t w = ld<uint32_t>(base + off);
+        words += std::fwrite(&w, sizeof w, 1, f);
+    }
+    std::fclose(f);
+    log("p5r: cmm dump: saved %zu words", words);
 }
 
 static void init_boosts(uint64_t base) {
@@ -439,7 +445,7 @@ static void init_boosts(uint64_t base) {
         log("p5r: boosts: not made for this game build (%s)", build ? build : "unknown");
         return;
     }
-    log_confidant_code(base);  // before any boost rewrites it
+    dump_confidant_code(base);  // before any boost rewrites it
     for (BoostSite& s : g_sites) {
         const uint32_t found = ld<uint32_t>(base + s.offset);
         if (found != s.original && (!s.alternate || found != s.alternate)) {
@@ -819,7 +825,7 @@ void game::after_init() {
         log("p5r: nnMain or the frame interval setter not found: the game's own 30 fps");
     }
 }
-static constexpr const char* kPerfBuildTag = "1.2.3";
+static constexpr const char* kPerfBuildTag = "1.2.5";
 
 void game::renderer_start() {
     static std::atomic<bool> started{false};
