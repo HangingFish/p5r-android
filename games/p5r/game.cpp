@@ -423,20 +423,53 @@ static void update_boosts() {  // game thread, once per frame
     }
 }
 
-// Temporary: saves the code around the confidant points to cmm_dump.bin, to find where the game keeps them.
-static void dump_confidant_code(uint64_t base) {
-    FILE* f = plat::fopen_utf8(plat::data_root() + "/cmm_dump.bin", "wb");
-    if (!f) {
-        log("p5r: cmm dump: could not create the file");
+// Confidant ranks and points, written to confidants.txt for the menus. Offsets are for game 1.0.0.
+static uint64_t g_confidant_base = 0;
+
+static void write_confidants() {
+    static uint64_t next_ns = 0;
+    static std::string last;
+    const uint64_t now = plat::monotonic_ns();
+    if (!g_confidant_base || now < next_ns) return;
+    next_ns = now + 1'000'000'000ull;
+    const uint64_t table = ld<uint64_t>(g_confidant_base + 0x226EB18);
+    const uint64_t statics = ld<uint64_t>(g_confidant_base + 0x226EC30);
+    if (!table || !statics) return;
+    const uint64_t records = statics + ld<uint32_t>(statics + 0x10) + 0x10;
+    std::string out;
+    for (int i = 0; i < 24; i++) {
+        const uint64_t entry = table + 2 + i * 0x10;
+        const unsigned id = ld<uint16_t>(entry + 4), rank = ld<uint16_t>(entry + 6), points = ld<uint16_t>(entry + 8);
+        if (id == 0 || id > 0x25 || rank == 0 || rank > 10) continue;
+        const uint64_t info = records + id * 0xBCull;
+        const unsigned arcana = ld<uint8_t>(info + 8);
+        const unsigned need = rank < 10 ? ld<uint16_t>(info + 0x10 + rank * 2) : 0;
+        char line[64];
+        std::snprintf(line, sizeof line, "%u %u %u %u %u\n", id, arcana, rank, points, need);
+        out += line;
+    }
+    if (out.empty() || out == last) return;
+    if (FILE* f = plat::fopen_utf8(plat::data_root() + "/confidants.txt", "wb")) {
+        std::fwrite(out.data(), 1, out.size(), f);
+        std::fclose(f);
+        last = out;
+    }
+}
+
+// Temporary: saves the game's code once to code_dump.bin, so later features need no more dumps.
+static void dump_game_code(uint64_t base) {
+    const std::string path = plat::data_root() + "/code_dump.bin";
+    if (FILE* old = plat::fopen_utf8(path, "rb")) {
+        std::fclose(old);
         return;
     }
-    size_t words = 0;
-    for (uint32_t off = 0x850000; off < 0x890000; off += 4) {
-        const uint32_t w = ld<uint32_t>(base + off);
-        words += std::fwrite(&w, sizeof w, 1, f);
+    std::vector<uint32_t> words(0xFB9000 / 4);  // 1.0.0 code reaches at least this far
+    for (size_t i = 0; i < words.size(); i++) words[i] = ld<uint32_t>(base + i * 4);
+    if (FILE* f = plat::fopen_utf8(path, "wb")) {
+        const size_t n = std::fwrite(words.data(), sizeof(uint32_t), words.size(), f);
+        std::fclose(f);
+        log("p5r: code dump: saved %zu words", n);
     }
-    std::fclose(f);
-    log("p5r: cmm dump: saved %zu words", words);
 }
 
 static void init_boosts(uint64_t base) {
@@ -445,7 +478,8 @@ static void init_boosts(uint64_t base) {
         log("p5r: boosts: not made for this game build (%s)", build ? build : "unknown");
         return;
     }
-    dump_confidant_code(base);  // before any boost rewrites it
+    g_confidant_base = base;
+    dump_game_code(base);  // before any boost rewrites it
     for (BoostSite& s : g_sites) {
         const uint32_t found = ld<uint32_t>(base + s.offset);
         if (found != s.original && (!s.alternate || found != s.alternate)) {
@@ -467,6 +501,7 @@ void interval_setter_hook(CPU& c) {
     scan_tasks();
     p5r_ach::tick();
     update_boosts();
+    write_confidants();
     const uint64_t period = game_clock();
     frame_origin();
     const int now = target_fps();
@@ -825,7 +860,7 @@ void game::after_init() {
         log("p5r: nnMain or the frame interval setter not found: the game's own 30 fps");
     }
 }
-static constexpr const char* kPerfBuildTag = "1.2.5";
+static constexpr const char* kPerfBuildTag = "1.3.1";
 
 void game::renderer_start() {
     static std::atomic<bool> started{false};
