@@ -779,6 +779,45 @@ public final class QuickMenuOverlay {
                     }
                 });
 
+        // ---- CHEATS ----
+        addSectionHeader(list, t("TRUCOS", "CHEATS"));
+        final String[] confidant = {"0", "150", "200", "300"};
+        final String[] social = {"0", "200", "300"};
+        final String[] exp = {"0", "200", "400"};
+        addOptionRow(list, "Confidant Boost", "Confidentes",
+                confidant,
+                new String[] {"OFF", "1.5x", "2x", "3x"},
+                new String[] {"NO", "1.5x", "2x", "3x"},
+                indexOf(confidant, config.get("NX_CHEAT_CONFIDANT"), 0),
+                true, new OnPick() {
+                    @Override
+                    public void onPick(int idx, String val) {
+                        applySingle("NX_CHEAT_CONFIDANT", val);
+                    }
+                });
+        addOptionRow(list, "Social Stats", "Perfil social",
+                social,
+                new String[] {"OFF", "2x", "3x"},
+                new String[] {"NO", "2x", "3x"},
+                indexOf(social, config.get("NX_CHEAT_SOCIAL"), 0),
+                true, new OnPick() {
+                    @Override
+                    public void onPick(int idx, String val) {
+                        applySingle("NX_CHEAT_SOCIAL", val);
+                    }
+                });
+        addOptionRow(list, "EXP Boost", "Experiencia",
+                exp,
+                new String[] {"OFF", "2x", "4x"},
+                new String[] {"NO", "2x", "4x"},
+                indexOf(exp, config.get("NX_CHEAT_EXP"), 0),
+                true, new OnPick() {
+                    @Override
+                    public void onPick(int idx, String val) {
+                        applySingle("NX_CHEAT_EXP", val);
+                    }
+                });
+
         // ---- DISPLAY ----
         addSectionHeader(list, t("PANTALLA", "DISPLAY"));
 

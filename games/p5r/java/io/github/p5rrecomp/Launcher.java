@@ -852,6 +852,27 @@ public class Launcher extends Activity {
                 new String[] {"1", "0"},
                 new String[] {"NO", "SÍ"},
                 new String[] {"OFF", "ON"}, 1, false));
+        options.add(new Option(TAB_FILES, "NX_CHEAT_CONFIDANT",
+                "Confidentes", "Confidant Boost",
+                "Solo para la version 1.0.0 del juego",
+                "For game version 1.0.0 only",
+                new String[] {"0", "150", "200", "300"},
+                new String[] {"NO", "1.5x", "2x", "3x"},
+                new String[] {"OFF", "1.5x", "2x", "3x"}, 0, false));
+        options.add(new Option(TAB_FILES, "NX_CHEAT_SOCIAL",
+                "Perfil social", "Social Stats",
+                "Solo para la version 1.0.0 del juego",
+                "For game version 1.0.0 only",
+                new String[] {"0", "200", "300"},
+                new String[] {"NO", "2x", "3x"},
+                new String[] {"OFF", "2x", "3x"}, 0, false));
+        options.add(new Option(TAB_FILES, "NX_CHEAT_EXP",
+                "Experiencia", "EXP Boost",
+                "Solo para la version 1.0.0 del juego",
+                "For game version 1.0.0 only",
+                new String[] {"0", "200", "400"},
+                new String[] {"NO", "2x", "4x"},
+                new String[] {"OFF", "2x", "4x"}, 0, false));
         options.add(new Option(TAB_PERFORMANCE, "NX_NO_CROWD",
                 "Densidad de multitudes", "Crowd Density",
                 "Controla cuantos peatones aparecen en calles llenas como Shibuya (25%/50% mejora mucho los FPS)",
@@ -1787,6 +1808,11 @@ public class Launcher extends Activity {
                     @Override
                     public void onClick(View v) { ModManager.show(Launcher.this); }
                 }, null, null, false);
+
+        for (String key : new String[] {"NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP"}) {
+            Option boostOpt = findOption(key);
+            if (boostOpt != null) addOptionRow(list, boostOpt);
+        }
 
         tagSubTabFrom(list, filesDataStart, 0);
         int filesAppStart = list.getChildCount();
