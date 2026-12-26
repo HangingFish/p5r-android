@@ -115,6 +115,11 @@ HleFn hle_lookup(const char* name);
 // Replaces the guest function at `addr` with fn, an HLE function. Returns an address that still runs the original
 // (call(c, it)), 0 when it cannot be hooked. Recompiled builds swap its entry in the function table (the calls through
 // call(): indirect ones); native execution patches its first instruction, so every call goes to fn (nce.cpp).
+// Replaces one instruction of a module's code, only if it currently is `expected` (native execution only).
+bool patch_code(uint64_t addr, uint32_t expected, uint32_t value);
+// Boosts in percent (0 = off), set by the Quick Menu and applied by the game thread.
+inline constexpr const char* kBoostKeys[3] = {"NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP"};
+inline std::atomic<int> g_boost_percent[3]{};
 uint64_t hook_function(uint64_t addr, HleFn fn);
 
 // Call guest code at `addr` on context c (args already in x0..).
