@@ -1809,6 +1809,15 @@ public class Launcher extends Activity {
                     public void onClick(View v) { ModManager.show(Launcher.this); }
                 }, null, null, false);
 
+        addActionRow(list,
+                t("Menú Phantom", "Phantom Menu"),
+                t("Mods y trucos en una pantalla estilo P5", "Mods and cheats on one P5-style screen"),
+                t("ABRIR", "OPEN"),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) { PhantomMenu.show(Launcher.this); }
+                }, null, null, false);
+
         for (String key : new String[] {"NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP"}) {
             Option boostOpt = findOption(key);
             if (boostOpt != null) addOptionRow(list, boostOpt);
@@ -3009,7 +3018,7 @@ public class Launcher extends Activity {
         updateReadiness();
     }
 
-    private void syncOptionViews() {
+    void syncOptionViews() {
         Option resCheckOpt = findOption("RESOLUTION");
         boolean res720 = resCheckOpt == null || "720p".equals(resCheckOpt.values[resCheckOpt.pick]);
         Option shadows = findOption("NX_SHADOWS");

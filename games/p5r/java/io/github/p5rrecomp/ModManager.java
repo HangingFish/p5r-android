@@ -36,14 +36,14 @@ final class ModManager {
     private static final List<String> MARKERS = Arrays.asList(
             "romfs", "exefs", "CPK", "cpk", "sound", "movie", "field", "app_config");
 
-    private static final class Mod {
+    static final class Mod {
         File dir;
         String name;
         boolean on, usable;
         final Map<String, Integer> lost = new TreeMap<String, Integer>();
     }
 
-    private static File root() { return new File(Launcher.dataDir(), "mods"); }
+    static File root() { return new File(Launcher.dataDir(), "mods"); }
 
     static void show(final Launcher act) {
         if (!act.hasAccess()) { act.askAccess(); return; }
@@ -67,7 +67,7 @@ final class ModManager {
     }
 
     // Same order as the game (mod_order.h): order.txt first, then unlisted mods by name; the last one wins.
-    private static List<Mod> scan() {
+    static List<Mod> scan() {
         List<Mod> mods = new ArrayList<Mod>();
         File[] dirs = root().listFiles();
         if (dirs == null) return mods;
@@ -154,10 +154,7 @@ final class ModManager {
             box.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    File to = new File(root(), m.on ? "_" + m.name : m.name);
-                    if (to.exists() || !m.dir.renameTo(to)) {
-                        toast(act, act.t("No se pudo renombrar la carpeta", "Could not rename the folder"));
-                    }
+                    toggle(act, m);
                     render(act, list);
                 }
             });
@@ -174,6 +171,13 @@ final class ModManager {
                 text(act, list, "⚠ " + e.getValue() + act.t(" archivo(s) reemplazado(s) por ",
                         " file(s) overridden by ") + e.getKey());
             }
+        }
+    }
+
+    static void toggle(Launcher act, Mod m) {
+        File to = new File(root(), m.on ? "_" + m.name : m.name);
+        if (to.exists() || !m.dir.renameTo(to)) {
+            toast(act, act.t("No se pudo renombrar la carpeta", "Could not rename the folder"));
         }
     }
 
@@ -222,7 +226,7 @@ final class ModManager {
         return order;
     }
 
-    private static void writeOrder(Launcher act, List<Mod> mods) {
+    static void writeOrder(Launcher act, List<Mod> mods) {
         StringBuilder s = new StringBuilder();
         for (Mod m : mods) s.append(m.name).append('\n');
         try (OutputStream out = new FileOutputStream(new File(root(), ORDER))) {
@@ -251,7 +255,7 @@ final class ModManager {
                         if (act.isFinishing() || act.isDestroyed()) return;
                         busy.dismiss();
                         toast(act, message);
-                        show(act);
+                        if (!PhantomMenu.refreshIfOpen()) show(act);
                     }
                 });
             }
