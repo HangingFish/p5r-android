@@ -876,9 +876,9 @@ public class Launcher extends Activity {
                 "Perfil social", "Social Stats",
                 "Solo para la version 1.0.0 del juego",
                 "For game version 1.0.0 only",
-                new String[] {"0", "200", "300"},
-                new String[] {"NO", "2x", "3x"},
-                new String[] {"OFF", "2x", "3x"}, 0, false));
+                new String[] {"0", "150", "200", "300"},
+                new String[] {"NO", "1.5x", "2x", "3x"},
+                new String[] {"OFF", "1.5x", "2x", "3x"}, 0, false));
         options.add(new Option(TAB_FILES, "NX_CHEAT_EXP",
                 "Experiencia", "EXP Boost",
                 "Solo para la version 1.0.0 del juego",

@@ -782,7 +782,7 @@ public final class QuickMenuOverlay {
         // ---- CHEATS ----
         addSectionHeader(list, t("TRUCOS", "CHEATS"));
         final String[] confidant = {"0", "150", "200", "300"};
-        final String[] social = {"0", "200", "300"};
+        final String[] social = {"0", "150", "200", "300"};
         final String[] exp = {"0", "200", "400"};
         addOptionRow(list, "Confidant Boost", "Confidentes",
                 confidant,
@@ -797,8 +797,8 @@ public final class QuickMenuOverlay {
                 });
         addOptionRow(list, "Social Stats", "Perfil social",
                 social,
-                new String[] {"OFF", "2x", "3x"},
-                new String[] {"NO", "2x", "3x"},
+                new String[] {"OFF", "1.5x", "2x", "3x"},
+                new String[] {"NO", "1.5x", "2x", "3x"},
                 indexOf(social, config.get("NX_CHEAT_SOCIAL"), 0),
                 true, new OnPick() {
                     @Override
