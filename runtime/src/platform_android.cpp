@@ -1145,6 +1145,17 @@ void toggle_quick_menu_ui(JNIEnv* env, jobject activity) {
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
+void toggle_stats_popup_ui(JNIEnv* env, jobject activity) {
+    jclass menu = ensure_quick_menu_class(env, activity);  // the pop-up uses its natives when it closes
+    if (menu) env->DeleteLocalRef(menu);
+    jclass cls = load_app_class(env, activity, "io.github.p5rrecomp.StatsPopup");
+    if (!cls) return;
+    jmethodID mid = env->GetStaticMethodID(cls, "toggle", "(Landroid/app/Activity;Ljava/lang/String;)V");
+    if (mid && !env->ExceptionCheck()) env->CallStaticVoidMethod(cls, mid, activity, nullptr);
+    env->DeleteLocalRef(cls);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+}
+
 void quick_menu_drag_ui(JNIEnv* env, jobject activity, float x_px) {
     jclass cls = ensure_quick_menu_class(env, activity);
     if (!cls) return;
@@ -1246,6 +1257,7 @@ int on_ui_request(int fd, int, void*) {
     bool do_check_ctrl = false;
     bool do_qm_drag = false;
     bool do_qm_release = false;
+    bool do_stats = false;
     int sfx_mask = 0;
     char buf[16];
     ssize_t n;
@@ -1258,12 +1270,14 @@ int on_ui_request(int fd, int, void*) {
             else if (buf[i] == 7) do_check_ctrl = true;
             else if (buf[i] == 8) do_qm_drag = true;
             else if (buf[i] == 9) do_qm_release = true;
+            else if (buf[i] == 10) do_stats = true;
         }
     }
     if (g_activity && do_immersive) {
         hide_system_bars(g_activity->env, g_activity->clazz);
         install_edge_exclusion_ui(g_activity->env, g_activity->clazz);
     }
+    if (g_activity && do_stats) toggle_stats_popup_ui(g_activity->env, g_activity->clazz);
     if (g_activity && do_check_ctrl) check_initial_controller_ui(g_activity->env);
     if (g_activity && do_toast) {
         std::string msg;
@@ -1323,6 +1337,11 @@ void play_achievement_sfx(int kind) {
 
 void request_quick_menu() {
     char c = 6;
+    if (g_ui_pipe[1] >= 0) (void)write(g_ui_pipe[1], &c, 1);
+}
+
+void request_stats_popup() {
+    char c = 10;
     if (g_ui_pipe[1] >= 0) (void)write(g_ui_pipe[1], &c, 1);
 }
 
@@ -2357,13 +2376,14 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nati
                    std::strcmp(kc, "NX_GAMEPAD_MAP") == 0 ||
                    std::strcmp(kc, "NX_SHORTCUT_QM") == 0 ||
                    std::strcmp(kc, "NX_SHORTCUT_SHOT") == 0 ||
+                   std::strcmp(kc, "NX_SHORTCUT_STATS") == 0 ||
                    std::strcmp(kc, "NX_SCREENSHOT_BTN") == 0 ||
                    std::strcmp(kc, "NX_STICK_SMOOTH") == 0 ||
                    std::strcmp(kc, "NX_STICK_DEADZONE") == 0 ||
                    std::strcmp(kc, "NX_STICK_RECENTER") == 0) {
             nx::plat::input_reload_live_settings();
         } else if (std::strncmp(kc, "NX_CHEAT_", 9) == 0) {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
                 if (std::strcmp(kc, nx::kBoostKeys[i]) == 0) nx::g_boost_percent[i].store(std::atoi(vc));
         } else if (std::strcmp(kc, "NX_VIBRATION") == 0) {
             g_rumble_pct.store(-1, std::memory_order_relaxed);

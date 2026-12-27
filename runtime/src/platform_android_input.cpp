@@ -129,6 +129,7 @@ bool g_custom_map_active = false;
 std::vector<MapEntry> g_custom_map;
 GamepadShortcut g_qm_shortcut{AKEYCODE_BUTTON_SELECT, AKEYCODE_BUTTON_START, false};
 GamepadShortcut g_shot_shortcut{AKEYCODE_BUTTON_SELECT, AKEYCODE_BUTTON_R1, false};
+GamepadShortcut g_stats_shortcut{AKEYCODE_BUTTON_SELECT, AKEYCODE_BUTTON_L1, false};
 std::vector<int32_t> g_held_key_codes;
 std::vector<int32_t> g_held_axis_codes;
 
@@ -226,6 +227,7 @@ void ensure_remap_loaded_locked() {
     g_remap_seen = gen;
     g_qm_shortcut = parse_shortcut_env("NX_SHORTCUT_QM", AKEYCODE_BUTTON_SELECT, AKEYCODE_BUTTON_START);
     g_shot_shortcut = parse_shortcut_env("NX_SHORTCUT_SHOT", AKEYCODE_BUTTON_SELECT, AKEYCODE_BUTTON_R1);
+    g_stats_shortcut = parse_shortcut_env("NX_SHORTCUT_STATS", AKEYCODE_BUTTON_SELECT, AKEYCODE_BUTTON_L1);
     g_custom_map.clear();
     g_custom_map_active = false;
     const char* m = std::getenv("NX_GAMEPAD_MAP");
@@ -524,7 +526,8 @@ int32_t on_input(android_app*, AInputEvent* e) {
         }
         const uint64_t b = code_to_button_locked(code);
         const bool is_sc = code_used_by_shortcut_locked(code, g_qm_shortcut) ||
-                           code_used_by_shortcut_locked(code, g_shot_shortcut);
+                           code_used_by_shortcut_locked(code, g_shot_shortcut) ||
+                           code_used_by_shortcut_locked(code, g_stats_shortcut);
         if (!b && !is_sc) return 0;
         g_gamepad = true;
         const bool real_gamepad =
@@ -548,6 +551,11 @@ int32_t on_input(android_app*, AInputEvent* e) {
                     request_quick_menu();
                     return 1;
                 }
+            }
+            if (newly_down && shortcut_triggered_locked(code, g_stats_shortcut)) {
+                clear_held_inputs_locked();
+                request_stats_popup();
+                return 1;
             }
             if (newly_down && shortcut_triggered_locked(code, g_shot_shortcut)) {
                 trigger_screenshot_capture();
@@ -625,6 +633,11 @@ int32_t on_input(android_app*, AInputEvent* e) {
                         request_quick_menu();
                         return 1;
                     }
+                }
+                if (shortcut_triggered_locked(c, g_stats_shortcut)) {
+                    clear_held_inputs_locked();
+                    request_stats_popup();
+                    return 1;
                 }
                 if (shortcut_triggered_locked(c, g_shot_shortcut)) {
                     trigger_screenshot_capture();
