@@ -24,7 +24,8 @@ import java.util.Map;
 /** Extra P5-style screen for mods and cheats. The launcher rows and the Mods dialog stay as they are. */
 final class PhantomMenu {
     private static final int TAB_MODS = 0, TAB_CHEATS = 1, TAB_LINKS = 2;
-    private static final String[] CHEATS = {"NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP"};
+    private static final String[] CHEATS = {"NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP",
+            "NX_CHEAT_MONEY"};
 
     private static PhantomMenu current;
 

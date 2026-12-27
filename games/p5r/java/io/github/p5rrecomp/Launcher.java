@@ -886,6 +886,13 @@ public class Launcher extends Activity {
                 new String[] {"0", "200", "400"},
                 new String[] {"NO", "2x", "4x"},
                 new String[] {"OFF", "2x", "4x"}, 0, false));
+        options.add(new Option(TAB_FILES, "NX_CHEAT_MONEY",
+                "Dinero", "Money Boost",
+                "Solo para la version 1.0.0 del juego",
+                "For game version 1.0.0 only",
+                new String[] {"0", "150", "200", "300"},
+                new String[] {"NO", "1.5x", "2x", "3x"},
+                new String[] {"OFF", "1.5x", "2x", "3x"}, 0, false));
         options.add(new Option(TAB_PERFORMANCE, "NX_NO_CROWD",
                 "Densidad de multitudes", "Crowd Density",
                 "Controla cuantos peatones aparecen en calles llenas como Shibuya (25%/50% mejora mucho los FPS)",
@@ -1832,7 +1839,8 @@ public class Launcher extends Activity {
                 }, null, null, false);
 
         for (String key : new String[] {"NX_QUICK_BOOT",
-                "NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP"}) {
+                "NX_CHEAT_CONFIDANT", "NX_CHEAT_SOCIAL", "NX_CHEAT_EXP",
+                "NX_CHEAT_MONEY"}) {
             Option boostOpt = findOption(key);
             if (boostOpt != null) addOptionRow(list, boostOpt);
         }

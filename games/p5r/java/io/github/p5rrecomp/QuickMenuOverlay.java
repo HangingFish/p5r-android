@@ -71,6 +71,10 @@ public final class QuickMenuOverlay {
     private static native String nativeGetTelemetry();
     private static native void nativeSaveAndExit();
     private static native void nativeOnClosed();
+
+    static void notifyClosed() {
+        nativeOnClosed();
+    }
     private static native void nativeTakeScreenshot();
 
     private static final int SCRIM_MAX_ALPHA = 138;
@@ -817,21 +821,36 @@ public final class QuickMenuOverlay {
                         applySingle("NX_CHEAT_EXP", val);
                     }
                 });
+        final String[] money = {"0", "150", "200", "300"};
+        addOptionRow(list, "Money Boost", "Dinero",
+                money,
+                new String[] {"OFF", "1.5x", "2x", "3x"},
+                new String[] {"NO", "1.5x", "2x", "3x"},
+                indexOf(money, config.get("NX_CHEAT_MONEY"), 0),
+                true, new OnPick() {
+                    @Override
+                    public void onPick(int idx, String val) {
+                        applySingle("NX_CHEAT_MONEY", val);
+                    }
+                });
 
-        // ---- CONFIDANTS ----
-        List<Confidants.Entry> links = Confidants.read(t("MÁX", "MAX"), t("Historia", "Story"),
-                t("¡LISTO!", "READY!"), t("faltan", "to go"));
-        if (!links.isEmpty()) {
-            addSectionHeader(list, t("CONFIDENTES", "CONFIDANTS"));
-            for (Confidants.Entry e : links) {
-                TextView line = new TextView(activity);
-                line.setText(e.name + "\n" + e.progress);
-                line.setTextColor(P5Theme.PAPER_WHITE);
-                line.setTextSize(11f);
-                line.setPadding(dp(6), dp(3), dp(4), dp(3));
-                list.addView(line);
-            }
-        }
+        // ---- PHANTOM STATS ----
+        addSectionHeader(list, t("ESTADO PHANTOM", "PHANTOM STATS"));
+        addOptionRow(list, "Confidants & Stats", "Confidentes y perfil",
+                new String[] {"0", "1"},
+                new String[] {"-", "OPEN"},
+                new String[] {"-", "ABRIR"},
+                0, true, new OnPick() {
+                    @Override
+                    public void onPick(int idx, String val) {
+                        if (idx != 1) return;
+                        animateClosed();
+                        handler.postDelayed(new Runnable() {
+                            @Override
+                            public void run() { StatsPopup.toggle(activity, null); }
+                        }, 320L);
+                    }
+                });
 
         // ---- DISPLAY ----
         addSectionHeader(list, t("PANTALLA", "DISPLAY"));

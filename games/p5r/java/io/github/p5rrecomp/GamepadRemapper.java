@@ -51,9 +51,11 @@ final class GamepadRemapper {
     static final String KEY_MAP = "NX_GAMEPAD_MAP";
     static final String KEY_SHORTCUT_QM = "NX_SHORTCUT_QM";
     static final String KEY_SHORTCUT_SHOT = "NX_SHORTCUT_SHOT";
+    static final String KEY_SHORTCUT_STATS = "NX_SHORTCUT_STATS";
 
     static final String DEFAULT_QM = KeyEvent.KEYCODE_BUTTON_SELECT + "+" + KeyEvent.KEYCODE_BUTTON_START;
     static final String DEFAULT_SHOT = KeyEvent.KEYCODE_BUTTON_SELECT + "+" + KeyEvent.KEYCODE_BUTTON_R1;
+    static final String DEFAULT_STATS = KeyEvent.KEYCODE_BUTTON_SELECT + "+" + KeyEvent.KEYCODE_BUTTON_L1;
 
     static final String[] ACTIONS = {
             "A", "B", "X", "Y",
@@ -278,6 +280,7 @@ final class GamepadRemapper {
         private boolean mapCustomized;
         private final int[] qmSc;
         private final int[] shotSc;
+        private final int[] statsSc;
 
         private Dialog dialog;
         private FrameLayout root;
@@ -320,6 +323,7 @@ final class GamepadRemapper {
             this.mapCustomized = config.get(KEY_MAP) != null && !config.get(KEY_MAP).trim().isEmpty();
             this.qmSc = parseShortcut(config.get(KEY_SHORTCUT_QM), DEFAULT_QM);
             this.shotSc = parseShortcut(config.get(KEY_SHORTCUT_SHOT), DEFAULT_SHOT);
+            this.statsSc = parseShortcut(config.get(KEY_SHORTCUT_STATS), DEFAULT_STATS);
         }
 
         private String t(String es, String en) {
@@ -488,6 +492,8 @@ final class GamepadRemapper {
                     int[] dShot = parseShortcut(DEFAULT_SHOT, DEFAULT_SHOT);
                     qmSc[0] = dQm[0]; qmSc[1] = dQm[1];
                     shotSc[0] = dShot[0]; shotSc[1] = dShot[1];
+                    int[] dStats = parseShortcut(DEFAULT_STATS, DEFAULT_STATS);
+                    statsSc[0] = dStats[0]; statsSc[1] = dStats[1];
                     persistNow();
                     refreshAll();
                 }
@@ -777,6 +783,26 @@ final class GamepadRemapper {
                 listContainer.addView(shotRow, sLp);
                 shortcutRows.add(shotRow);
 
+                P5BindRowView statsRow = new P5BindRowView(
+                        act, "PS",
+                        t("Estado Phantom", "Phantom Stats pop-up"),
+                        formatShortcut(serializeShortcut(statsSc[0], statsSc[1]), DEFAULT_STATS, spanish),
+                        true);
+                statsRow.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        P5Feedback.click(act);
+                        selectedScIdx = 2;
+                        refreshAll();
+                        beginCapture(true, 2);
+                    }
+                });
+                LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+                stLp.bottomMargin = dp(10);
+                listContainer.addView(statsRow, stLp);
+                shortcutRows.add(statsRow);
+
                 TextView tip = new TextView(act);
                 tip.setText(t(
                         "Consejo: Para una combinacion (ej. SELECT + R1), manten el primer boton y pulsa el segundo. Para un solo boton (ej. SHARE), pulsalo y sueltalo.\nLas capturas se guardan en Pictures/Persona 5 Royal.",
@@ -806,7 +832,9 @@ final class GamepadRemapper {
                     r.setSelectedState(i == selectedBtnIdx);
                 }
             } else {
-                if (shortcutRows.size() >= 2) {
+                if (shortcutRows.size() >= 3) {
+                    shortcutRows.get(2).setValue(formatShortcut(serializeShortcut(statsSc[0], statsSc[1]), DEFAULT_STATS, spanish));
+                    shortcutRows.get(2).setSelectedState(selectedScIdx == 2);
                     shortcutRows.get(0).setValue(formatShortcut(serializeShortcut(qmSc[0], qmSc[1]), DEFAULT_QM, spanish));
                     shortcutRows.get(0).setSelectedState(selectedScIdx == 0);
                     shortcutRows.get(1).setValue(formatShortcut(serializeShortcut(shotSc[0], shotSc[1]), DEFAULT_SHOT, spanish));
@@ -814,9 +842,10 @@ final class GamepadRemapper {
                 }
             }
             if (blueprint != null) {
-                int[] sc = (activeTab == 1) ? (selectedScIdx == 0 ? qmSc : shotSc) : null;
+                int[] sc = (activeTab == 1) ? (selectedScIdx == 0 ? qmSc : selectedScIdx == 1 ? shotSc : statsSc) : null;
                 String scName = (activeTab == 1)
-                        ? (selectedScIdx == 0 ? t("MENU RAPIDO", "QUICK MENU") : t("CAPTURA", "SCREENSHOT"))
+                        ? (selectedScIdx == 0 ? t("MENU RAPIDO", "QUICK MENU")
+                                : selectedScIdx == 1 ? t("CAPTURA", "SCREENSHOT") : "PHANTOM STATS")
                         : "";
                 blueprint.updateState(codes, activeTab == 0 ? selectedBtnIdx : -1, sc, scName, spanish);
             }
@@ -845,6 +874,7 @@ final class GamepadRemapper {
             updates.put(KEY_MAP, mapCustomized ? serializeMap(codes) : "");
             updates.put(KEY_SHORTCUT_QM, serializeShortcut(qmSc[0], qmSc[1]));
             updates.put(KEY_SHORTCUT_SHOT, serializeShortcut(shotSc[0], shotSc[1]));
+            updates.put(KEY_SHORTCUT_STATS, serializeShortcut(statsSc[0], statsSc[1]));
             if (cb != null) cb.onApply(updates);
         }
 
@@ -857,7 +887,7 @@ final class GamepadRemapper {
             if (isChord) {
                 captureTargetTv.setText(targetIdx == 0
                         ? t("MENU RAPIDO", "QUICK MENU")
-                        : t("CAPTURA DE PANTALLA", "SCREENSHOT"));
+                        : targetIdx == 1 ? t("CAPTURA DE PANTALLA", "SCREENSHOT") : "PHANTOM STATS");
                 captureHintTv.setText(t(
                         "Pulsa un boton del mando, o manten 2 botones juntos para crear una combinacion.",
                         "Press a controller button, or hold 2 buttons together to bind a chord."));
@@ -879,7 +909,7 @@ final class GamepadRemapper {
             if (!listening) return;
             P5Feedback.confirm(act);
             if (listeningChord) {
-                int[] dst = (listeningTargetIdx == 0) ? qmSc : shotSc;
+                int[] dst = listeningTargetIdx == 0 ? qmSc : listeningTargetIdx == 1 ? shotSc : statsSc;
                 dst[0] = codeA;
                 dst[1] = codeB;
             } else if (codeA > 0 && listeningTargetIdx >= 0 && listeningTargetIdx < codes.length) {
@@ -1041,7 +1071,7 @@ final class GamepadRemapper {
                 refreshAll();
                 scrollRowIntoView(selectedBtnIdx);
             } else {
-                selectedScIdx = (selectedScIdx + delta + 2) % 2;
+                selectedScIdx = (selectedScIdx + delta + 3) % 3;
                 refreshAll();
                 scrollRowIntoView(selectedScIdx);
             }
