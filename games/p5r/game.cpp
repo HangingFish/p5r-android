@@ -396,9 +396,16 @@ static BoostSite g_sites[] = {
     {1, 0xE37194, 0x2A0003F8u, 0, false, 24, 0, 0, 0, 0},           // social stat points
     {2, 0x679790, 0x0B080014u, 0x0B000114u, true, 20, 0, 8, 0, 0},  // character EXP
     {2, 0x88FCA4, 0x0B010108u, 0x0B080028u, true, 8, 8, 1, 0, 0},   // Persona EXP
+    {3, 0x880900, 0x0B1F0129u, 0, false, 9, 9, 31, 0, 0},           // money (see prepare_money)
 };
 
 static uint32_t boost_code(const BoostSite& s, int percent) {  // 0: the game's own instruction
+    if (s.boost == 3) {  // money: only this "add the extra" word of the rewritten function changes
+        if (percent == 150) return 0x0B8B0529u;  // add w9, w9, w11, asr #1
+        if (percent == 200) return 0x0B0B0129u;  // add w9, w9, w11
+        if (percent == 300) return 0x0B0B0529u;  // add w9, w9, w11, lsl #1
+        return 0;
+    }
     const uint32_t add = 0x0B000000u | s.gain << 16 | s.base << 5 | s.rd;
     if (s.adds) {
         if (percent == 200) return add | 1u << 10;                  // lsl #1
@@ -426,12 +433,38 @@ static void update_boosts() {  // game thread, once per frame
 // Confidant ranks and points, written to confidants.txt for the menus. Offsets are for game 1.0.0.
 static uint64_t g_confidant_base = 0;
 
+// Social stat points and what each level costs, written to social.txt. Offsets are for game 1.0.0.
+static void write_social() {
+    static std::string last;
+    const uint64_t table = ld<uint64_t>(g_confidant_base + 0x226EC68);
+    if (!table) return;
+    const uint64_t costs = table + ld<uint32_t>(table + 0x10) + 0x10;
+    std::string out;
+    unsigned total = 0;
+    for (int i = 0; i < 5; i++) {
+        const unsigned points = ld<uint16_t>(g_confidant_base + 0x22827AC + i * 2);
+        total += points;
+        const uint64_t c = costs + i * 8;
+        char line[64];
+        std::snprintf(line, sizeof line, "%d %u %u %u %u %u\n", i, points, unsigned(ld<uint16_t>(c)),
+                      unsigned(ld<uint16_t>(c + 2)), unsigned(ld<uint16_t>(c + 4)), unsigned(ld<uint16_t>(c + 6)));
+        out += line;
+    }
+    if (total == 0 || out == last) return;  // all zero: no save loaded yet
+    if (FILE* f = plat::fopen_utf8(plat::data_root() + "/social.txt", "wb")) {
+        std::fwrite(out.data(), 1, out.size(), f);
+        std::fclose(f);
+        last = out;
+    }
+}
+
 static void write_confidants() {
     static uint64_t next_ns = 0;
     static std::string last;
     const uint64_t now = plat::monotonic_ns();
     if (!g_confidant_base || now < next_ns) return;
     next_ns = now + 1'000'000'000ull;
+    write_social();
     const uint64_t table = ld<uint64_t>(g_confidant_base + 0x226EB18);
     const uint64_t statics = ld<uint64_t>(g_confidant_base + 0x226EC30);
     if (!table || !statics) return;
@@ -456,20 +489,24 @@ static void write_confidants() {
     }
 }
 
-// Temporary: saves the game's code once to code_dump.bin, so later features need no more dumps.
-static void dump_game_code(uint64_t base) {
-    const std::string path = plat::data_root() + "/code_dump.bin";
-    if (FILE* old = plat::fopen_utf8(path, "rb")) {
-        std::fclose(old);
-        return;
-    }
-    std::vector<uint32_t> words(0xFB9000 / 4);  // 1.0.0 code reaches at least this far
-    for (size_t i = 0; i < words.size(); i++) words[i] = ld<uint32_t>(base + i * 4);
-    if (FILE* f = plat::fopen_utf8(path, "wb")) {
-        const size_t n = std::fwrite(words.data(), sizeof(uint32_t), words.size(), f);
-        std::fclose(f);
-        log("p5r: code dump: saved %zu words", n);
-    }
+// The game's add-money function has no spare instruction, so it is rewritten a little tighter to make room
+// for one that adds extra on gains only. Spending stays as it was. Runs before the game's own code does.
+static void prepare_money(uint64_t base) {
+    static constexpr uint32_t kGame[12] = {0xD000CF88, 0xB945CD09, 0x0B000129, 0x5292CFEA, 0x72A0130A, 0x6B0A013F,
+                                           0x1A8AB129, 0x0AA97D20, 0xB905CD00, 0xD65F03C0, 0, 0};
+    static constexpr uint32_t kOurs[12] = {0xD000CF88, 0xB945CD09, 0x0B000129,
+                                           0x0AA07C0B,  // bic w11, w0, w0, asr #31 (the gain, or 0)
+                                           0x0B1F0129,  // add w9, w9, wzr (the extra, off for now)
+                                           0x5292CFEA, 0x72A0130A, 0x6B0A013F, 0x1A8AB129, 0x0AA97D20,
+                                           0xB905CD00, 0xD65F03C0};
+    constexpr uint32_t at = 0x8808F0;
+    for (int i = 0; i < 12; i++)
+        if (ld<uint32_t>(base + at + i * 4) != kGame[i]) return;  // not the expected code: leave it alone
+    for (int i = 11; i >= 0; i--)
+        if (kOurs[i] != kGame[i] && !patch_code(base + at + i * 4, kGame[i], kOurs[i])) {
+            log("p5r: money boost: patch failed at main+%x", at + i * 4);
+            return;
+        }
 }
 
 static void init_boosts(uint64_t base) {
@@ -479,7 +516,7 @@ static void init_boosts(uint64_t base) {
         return;
     }
     g_confidant_base = base;
-    dump_game_code(base);  // before any boost rewrites it
+    prepare_money(base);
     for (BoostSite& s : g_sites) {
         const uint32_t found = ld<uint32_t>(base + s.offset);
         if (found != s.original && (!s.alternate || found != s.alternate)) {
@@ -490,7 +527,7 @@ static void init_boosts(uint64_t base) {
         s.original = s.now = found;
         log("p5r: %s ready at main+%x", kBoostKeys[s.boost], s.offset);
     }
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         const char* v = std::getenv(kBoostKeys[i]);
         g_boost_percent[i].store(v ? std::atoi(v) : 0);
     }
@@ -860,7 +897,7 @@ void game::after_init() {
         log("p5r: nnMain or the frame interval setter not found: the game's own 30 fps");
     }
 }
-static constexpr const char* kPerfBuildTag = "1.3.1";
+static constexpr const char* kPerfBuildTag = "1.4.1";
 
 void game::renderer_start() {
     static std::atomic<bool> started{false};
