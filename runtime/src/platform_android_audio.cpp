@@ -60,6 +60,9 @@ namespace {
 // its own audio clock keeps real time (audio_set_delay_ms, set from the frame rate: nvn_queue.cpp).
 constexpr uint64_t kRingFrames = 1 << 16;  // ~1.4 s of 48 kHz stereo s16
 constexpr uint64_t kRingMask = kRingFrames - 1;
+// Game volume (NX_VOLUME, percent 0..150) as a Q12 gain. g_cb_volume is the callback's own copy, for the ramp.
+std::atomic<int> g_volume_q12{4096};
+int g_cb_volume = 4096;
 constexpr uint32_t kPendCap = 256;
 constexpr uint32_t kPendMask = kPendCap - 1;
 constexpr uint32_t kDoneCap = 256;
@@ -184,6 +187,21 @@ aaudio_data_callback_result_t audio_cb(AAudioStream* stream, void*, void* out, i
 
     const size_t missing = size_t(frames) - size_t(n);
     if (missing) std::memset(dst + n, 0, missing * 4);  // underrun: silence
+
+    // Game volume, ramped over this buffer so that a change does not click. Above 100% loud peaks are clipped.
+    const int target = g_volume_q12.load(std::memory_order_relaxed);
+    if (target != 4096 || g_cb_volume != 4096) {
+        auto* pcm = static_cast<int16_t*>(out);
+        const int from = g_cb_volume;
+        for (uint64_t i = 0; i < n; i++) {
+            const int gain = from + int(int64_t(target - from) * int64_t(i + 1) / int64_t(n));
+            for (int ch = 0; ch < 2; ch++) {
+                const int v = (pcm[i * 2 + ch] * gain) >> 12;
+                pcm[i * 2 + ch] = int16_t(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+            }
+        }
+        g_cb_volume = target;
+    }
 
     const uint64_t due = new_r + g_delay_frames.load(std::memory_order_relaxed);
     uint32_t phead = g_pend_head.load(std::memory_order_relaxed);
@@ -338,8 +356,16 @@ void audio_reopen_if_disconnected(bool force_now) {
 }
 }  // namespace
 
+void audio_reload_volume() {
+    const char* e = std::getenv("NX_VOLUME");
+    int percent = e && *e ? std::atoi(e) : 100;
+    percent = percent < 0 ? 0 : percent > 150 ? 150 : percent;
+    g_volume_q12.store(percent * 4096 / 100, std::memory_order_relaxed);
+}
+
 bool audio_open(AudioDone done) {
     g_done = done;
+    audio_reload_volume();
     // NX_MUTE=1 (and headless test runs): no device, the callers pace themselves with a timer (as on Windows and macOS).
     if (headless() || std::getenv("NX_MUTE")) return false;
     std::lock_guard lk(g_prod_lock);

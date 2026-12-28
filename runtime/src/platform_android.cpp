@@ -61,7 +61,7 @@ namespace nx::nvn {
 void pipeline_cache_save();
 void present_reload_live_settings();
 void draw_refresh_config();
-void request_screenshot(int delay_frames = 0);
+void request_screenshot(int delay_frames = 0, bool keep_hud = false);
 }
 
 #ifndef MAP_FIXED_NOREPLACE
@@ -976,6 +976,8 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nati
         JNIEnv*, jclass);
 extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nativeTakeScreenshot(
         JNIEnv*, jclass);
+extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nativeTakePortrait(
+        JNIEnv*, jclass);
 
 namespace {
 
@@ -1108,6 +1110,8 @@ jclass ensure_quick_menu_class(JNIEnv* env, jobject activity) {
              reinterpret_cast<void*>(Java_io_github_p5rrecomp_QuickMenuOverlay_nativeOnClosed)},
             {"nativeTakeScreenshot", "()V",
              reinterpret_cast<void*>(Java_io_github_p5rrecomp_QuickMenuOverlay_nativeTakeScreenshot)},
+            {"nativeTakePortrait", "()V",
+             reinterpret_cast<void*>(Java_io_github_p5rrecomp_QuickMenuOverlay_nativeTakePortrait)},
         };
         const jint rc = env->RegisterNatives(cls, kMethods, jint(sizeof(kMethods) / sizeof(kMethods[0])));
         if (rc == JNI_OK && !env->ExceptionCheck()) {
@@ -2390,6 +2394,8 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nati
         } else if (std::strncmp(kc, "NX_CHEAT_", 9) == 0) {
             for (int i = 0; i < 4; i++)
                 if (std::strcmp(kc, nx::kBoostKeys[i]) == 0) nx::g_boost_percent[i].store(std::atoi(vc));
+        } else if (std::strcmp(kc, "NX_VOLUME") == 0) {
+            nx::plat::audio_reload_volume();
         } else if (std::strcmp(kc, "NX_VIBRATION") == 0) {
             g_rumble_pct.store(-1, std::memory_order_relaxed);
         } else if (std::strcmp(kc, "NX_FPS_MODE") == 0 ||
@@ -2453,6 +2459,12 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nati
 extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nativeTakeScreenshot(
         JNIEnv*, jclass) {
     nx::nvn::request_screenshot(4);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_io_github_p5rrecomp_QuickMenuOverlay_nativeTakePortrait(
+        JNIEnv*, jclass) {
+    nx::log("screenshot: portrait asked for by the pop-up");
+    nx::nvn::request_screenshot(4, true);
 }
 
 // All-files access (Android 11+): needed to read Internal storage/<game title>. Asks for it by opening the system page.
@@ -2535,6 +2547,7 @@ extern "C" void android_main(android_app* app) {
     // overriding a variable already set. Android defaults: handheld (720p, the lighter GPU load).
     {
         unsetenv("NX_STRETCH");
+        unsetenv("NX_VOLUME");
         unsetenv("NX_ULTRAWIDE");
         unsetenv("NX_UW_STRETCH_UI");
         unsetenv("NX_MAX_ANISO");

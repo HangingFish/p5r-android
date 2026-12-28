@@ -48,7 +48,7 @@
 
 namespace nx::nvn {
 void debug_request_capture();
-void request_screenshot(int delay_frames = 0);
+void request_screenshot(int delay_frames = 0, bool keep_hud = false);
 }  // namespace nx::nvn
 
 // Android input: game controllers and touch (split from platform_android.cpp).

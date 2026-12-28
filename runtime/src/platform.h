@@ -153,6 +153,7 @@ void input_script(PadState& p);  // NX_INPUT_SCRIPT presses (input_script.cpp), 
 using AudioDone = void (*)(void* ctx);
 bool audio_open(AudioDone done);
 bool audio_submit(const void* data, size_t bytes, void* ctx);  // false: no device (caller paces itself)
+void audio_reload_volume();  // Android: read NX_VOLUME again (Quick Menu)
 uint32_t audio_queued();
 void audio_pause(bool paused);  // app in the background
 // Sound later than the game mixes it, by `ms`, so it stays with the picture when frames are slow (Android; elsewhere
