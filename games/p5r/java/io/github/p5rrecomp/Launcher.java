@@ -790,6 +790,13 @@ public class Launcher extends Activity {
                         "Italiano", "日本語", "한국어", "简体中文", "繁體中文"}, 0, true));
 
         // PERFORMANCE (Engine & Pacing -> Visual Quality -> Diagnostics)
+        options.add(new Option(TAB_DISPLAY, "NX_VOLUME",
+                "Volumen del juego", "Game Volume",
+                "Volumen de musica, voces y efectos del juego; mas de 100% puede distorsionar",
+                "Volume of the game's music, voices and effects; above 100% may distort",
+                new String[] {"0", "25", "50", "75", "100", "125", "150"},
+                new String[] {"NO", "25%", "50%", "75%", "100%", "125%", "150%"},
+                new String[] {"OFF", "25%", "50%", "75%", "100%", "125%", "150%"}, 4, true));
         options.add(new Option(TAB_PERFORMANCE, "NX_FPS_CAP",
                 "Límite de FPS", "Frame Rate Cap",
                 "30 FPS es lo mas estable; 60 FPS es experimental y usa mas bateria",

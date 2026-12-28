@@ -222,7 +222,7 @@ final class PopupScene {
         Confidants.Entry e = current();
         if (tab != TAB_LINKS || e == null) return;
         host.sfx(SFX_PICK);
-        toast(t("Capturando la pantalla del juego...", "Snapping the game screen..."));
+        toast(t("Capturando para ", "Snapping the game for ") + e.person + "...");
         host.snap(portraitKey(e.person));
     }
 
@@ -751,14 +751,19 @@ final class PopupScene {
         } else {
             String numeral = e.arcana == 29 || e.arcana == 30 ? e.person.substring(0, 1)
                     : e.arcana > 0 && e.arcana < ROMAN.length ? ROMAN[e.arcana] : "?";
-            burst(c, 1332, 298, 156, 104, 13, now / 2600f, BLOOD);
-            float size = numeral.length() > 3 ? 130 : numeral.length() > 2 ? 160 : 200;
-            text(c, numeral, 1332, 298 + size * 0.36f, size, PAPER, display, Paint.Align.CENTER);
-            text(c, t("SIN RETRATO", "NO PORTRAIT YET"), 1328, 490, 40, PAPER, display, Paint.Align.CENTER);
-            text(c, t("Abre su pantalla de Confidente", "Open their Confidant screen"), 1324, 522, 26, DIM, body,
+            burst(c, 1332, 256, 116, 80, 13, now / 2600f, BLOOD);
+            float size = numeral.length() > 3 ? 92 : numeral.length() > 2 ? 112 : 140;
+            text(c, numeral, 1332, 256 + size * 0.36f, size, PAPER, display, Paint.Align.CENTER);
+            text(c, t("SIN RETRATO", "NO PORTRAIT YET"), 1328, 414, 40, PAPER, display, Paint.Align.CENTER);
+            text(c, t("1. Deja su pantalla abierta en el juego", "1. Leave their screen open in the game"),
+                    1326, 450, 23, DIM, body, Paint.Align.CENTER);
+            text(c, t("2. Abre este men\u00fa encima", "2. Open this pop-up on top of it"), 1324, 480, 23, DIM, body,
                     Paint.Align.CENTER);
-            text(c, t("en el juego y pulsa X", "in the game, then press X"), 1320, 550, 26, DIM, body,
-                    Paint.Align.CENTER);
+            // A button of its own: the on-screen X of the touch controls belongs to the game, not to the pop-up.
+            float beat = (float) Math.sin(now / 320.0) * 3f;
+            poly(c, PAPER, 1168, 512 - beat, 1504, 503 - beat, 1488, 596 + beat, 1150, 601 + beat);
+            poly(c, RED, 1158, 505 - beat, 1492, 497 - beat, 1478, 587 + beat, 1142, 592 + beat);
+            text(c, t("TOCA AQU\u00cd", "TAP HERE TO SNAP"), 1318, 560, 44, PAPER, display, Paint.Align.CENTER);
             hits.add(new Hit(1110, 140, 1550, 630, HIT_SNAP, 0));
         }
         c.restore();

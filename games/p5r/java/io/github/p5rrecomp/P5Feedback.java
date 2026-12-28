@@ -34,6 +34,7 @@ final class P5Feedback {
     private static boolean sfxEnabled = true;
     private static boolean hapticsEnabled = false;
     private static float achievementVolume = 1.0f;
+    private static int menuVolume = 100;  // in-game menu and pop-up sounds, percent
     private static final AudioTrack[] tracks = new AudioTrack[SFX_COUNT];
     private static Vibrator cachedVibrator;
 
@@ -42,6 +43,7 @@ final class P5Feedback {
         Context app = context.getApplicationContext();
         if (cachedVibrator == null) {
             cachedVibrator = resolveVibrator(app);
+            loadMenuVolume(app);
         }
         if (initialized) return;
         initialized = true;
@@ -55,6 +57,23 @@ final class P5Feedback {
             tracks[SFX_THIEVES_DEN] = buildStaticTrack(synthThievesDen(), ACH_SAMPLE_RATE);
         } catch (Throwable ignored) {
         }
+    }
+
+    static void loadMenuVolume(Context context) {
+        menuVolume = context.getSharedPreferences("p5r_sound", Context.MODE_PRIVATE).getInt("menu", 100);
+    }
+
+    static void setMenuVolume(Context context, int percent) {
+        menuVolume = Math.max(0, Math.min(100, percent));
+        context.getSharedPreferences("p5r_sound", Context.MODE_PRIVATE).edit().putInt("menu", menuVolume).apply();
+    }
+
+    static int menuVolume() {
+        return menuVolume;
+    }
+
+    static float menuGain() {
+        return (float) Math.pow(menuVolume / 100f, 1.5);
     }
 
     static void setSfxEnabled(boolean enabled) {
@@ -208,6 +227,8 @@ final class P5Feedback {
             }
             if (id >= SFX_TROPHY && id <= SFX_THIEVES_DEN) {
                 t.setVolume(achievementVolume);
+            } else {
+                t.setVolume(menuGain());
             }
             t.reloadStaticData();
             t.play();

@@ -20,6 +20,7 @@ final class PopupSfx {
             if (t == null || t.getState() != AudioTrack.STATE_INITIALIZED) return;
             if (t.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) t.stop();
             t.reloadStaticData();
+            t.setVolume(P5Feedback.menuGain());
             t.play();
         } catch (Throwable e) {
             Log.w("P5R-STATS", "sound failed", e);

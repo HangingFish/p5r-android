@@ -88,6 +88,7 @@ public final class StatsPopup implements PopupScene.Host {
         combo = GamepadRemapper.parseShortcut(config.get(GamepadRemapper.KEY_SHORTCUT_STATS),
                 GamepadRemapper.DEFAULT_STATS);
         prefs = act.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        P5Feedback.loadMenuVolume(act);
         muted = prefs.getBoolean("muted", false);
         dialog = new Dialog(act, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen) {
             @Override

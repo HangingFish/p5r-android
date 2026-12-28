@@ -76,13 +76,14 @@ public final class QuickMenuOverlay {
         nativeOnClosed();
     }
     private static native void nativeTakeScreenshot();
+    private static native void nativeTakePortrait();
 
     /** A game-screen capture for the pop-up's portraits; see ScreenshotHelper.requestPortrait. */
     static void takePortraitShot() {
         try {
-            nativeTakeScreenshot();
+            nativeTakePortrait();
         } catch (Throwable t) {
-            Log.e("P5R-QM", "nativeTakeScreenshot failed", t);
+            Log.e("P5R-QM", "nativeTakePortrait failed", t);
         }
     }
 
@@ -694,6 +695,32 @@ public final class QuickMenuOverlay {
         LinearLayout list = new LinearLayout(activity);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(0, dp(2), 0, dp(8));
+
+        // ---- SOUND ----
+        addSectionHeader(list, t("SONIDO", "SOUND"));
+        String[] volumes = {"0", "25", "50", "75", "100", "125", "150"};
+        String[] volumeLabels = {"OFF", "25%", "50%", "75%", "100%", "125%", "150%"};
+        addOptionGridRow(list, "Game Volume", "Volumen del juego", 4,
+                volumes, volumeLabels, volumeLabels,
+                indexOf(volumes, config.get("NX_VOLUME"), 4),
+                true, new OnPick() {
+                    @Override
+                    public void onPick(int idx, String val) {
+                        applySingle("NX_VOLUME", val);
+                    }
+                });
+        String[] menuVolumes = {"0", "25", "50", "75", "100"};
+        String[] menuLabels = {"OFF", "25%", "50%", "75%", "100%"};
+        P5Feedback.loadMenuVolume(activity);
+        addOptionGridRow(list, "Menu & Pop-up Sounds", "Sonidos de menús", 5,
+                menuVolumes, menuLabels, menuLabels,
+                indexOf(menuVolumes, String.valueOf(P5Feedback.menuVolume()), 4),
+                true, new OnPick() {
+                    @Override
+                    public void onPick(int idx, String val) {
+                        P5Feedback.setMenuVolume(activity, Integer.parseInt(val));
+                    }
+                });
 
         // ---- CONTROLS ----
         addSectionHeader(list, t("CONTROLES", "CONTROLS"));
