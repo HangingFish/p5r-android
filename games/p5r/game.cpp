@@ -458,6 +458,23 @@ static void write_social() {
     }
 }
 
+// The game's date (days since April 1) and time of day, written to today.txt. Offsets are for game 1.0.0.
+static void write_today() {
+    static std::string last;
+    const uint64_t clock = ld<uint64_t>(g_confidant_base + 0x22162C8);
+    if (!clock) return;
+    const unsigned day = ld<uint16_t>(clock), time = ld<uint8_t>(clock + 2);
+    if (day > 364 || time > 6) return;
+    char line[32];
+    std::snprintf(line, sizeof line, "%u %u\n", day, time);
+    if (last == line) return;
+    if (FILE* f = plat::fopen_utf8(plat::data_root() + "/today.txt", "wb")) {
+        std::fputs(line, f);
+        std::fclose(f);
+        last = line;
+    }
+}
+
 static void write_confidants() {
     static uint64_t next_ns = 0;
     static std::string last;
@@ -465,6 +482,7 @@ static void write_confidants() {
     if (!g_confidant_base || now < next_ns) return;
     next_ns = now + 1'000'000'000ull;
     write_social();
+    write_today();
     const uint64_t table = ld<uint64_t>(g_confidant_base + 0x226EB18);
     const uint64_t statics = ld<uint64_t>(g_confidant_base + 0x226EC30);
     if (!table || !statics) return;
@@ -897,7 +915,7 @@ void game::after_init() {
         log("p5r: nnMain or the frame interval setter not found: the game's own 30 fps");
     }
 }
-static constexpr const char* kPerfBuildTag = "1.4.1";
+static constexpr const char* kPerfBuildTag = "1.5.0";
 
 void game::renderer_start() {
     static std::atomic<bool> started{false};
