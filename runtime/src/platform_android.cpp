@@ -1440,7 +1440,7 @@ bool save_screenshot_png(const uint8_t* rgba, uint32_t width, uint32_t height) {
     } else if (st != JNI_OK || !env) {
         return false;
     }
-    bool ok = false;
+    bool ok = false, portrait = false;
     jclass cls = load_app_class(env, g_activity->clazz, "io.github.p5rrecomp.ScreenshotHelper");
     if (cls) {
         jmethodID mid = env->GetStaticMethodID(cls, "savePng", "(Landroid/content/Context;[BII)Z");
@@ -1450,6 +1450,9 @@ bool save_screenshot_png(const uint8_t* rgba, uint32_t width, uint32_t height) {
             env->SetByteArrayRegion(arr, 0, len, reinterpret_cast<const jbyte*>(rgba));
             ok = env->CallStaticBooleanMethod(cls, mid, g_activity->clazz, arr, jint(width), jint(height)) == JNI_TRUE;
         }
+        // A Confidant portrait for the pop-up is not a screenshot: it says so itself.
+        jmethodID took = ok && !env->ExceptionCheck() ? env->GetStaticMethodID(cls, "tookPortrait", "()Z") : nullptr;
+        if (took && !env->ExceptionCheck()) portrait = env->CallStaticBooleanMethod(cls, took) == JNI_TRUE;
         if (arr) env->DeleteLocalRef(arr);
         env->DeleteLocalRef(cls);
     }
@@ -1458,7 +1461,9 @@ bool save_screenshot_png(const uint8_t* rgba, uint32_t width, uint32_t height) {
         ok = false;
     }
     if (attached) g_activity->vm->DetachCurrentThread();
-    if (ok) {
+    if (ok && portrait) {
+        nx::log("screenshot: saved a Confidant portrait");
+    } else if (ok) {
         nx::log("screenshot: saved %ux%u PNG to Pictures/Persona 5 Royal", width, height);
         show_toast(is_spanish_ui() ? "Captura guardada en Pictures/Persona 5 Royal"
                                    : "Screenshot saved to Pictures/Persona 5 Royal");
