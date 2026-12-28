@@ -569,7 +569,7 @@ void push_achievement_toast(const char* badge, const char* title, const char* su
                             bool is_thieves_den = false, int emblem_kind = 4, const char* icon_path = nullptr);
 void toast_reload_config();
 void present_reload_live_settings();
-void request_screenshot(int delay_frames = 0);
+void request_screenshot(int delay_frames = 0, bool keep_hud = false);
 bool present_screenshot_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop);
 void present_screenshot_finish();
 void draw_refresh_config();

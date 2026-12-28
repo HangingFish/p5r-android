@@ -815,6 +815,8 @@ std::atomic<bool> g_cfg_shot_no_hud{false};
 
 std::atomic<int> g_shot_delay{-1};
 std::atomic<bool> g_shot_saving{false};
+// The pending shot keeps the game HUD even with NX_SCREENSHOT_NO_HUD: a portrait is taken from a menu screen.
+std::atomic<bool> g_shot_keep_hud{false};
 std::atomic<uint64_t> g_shot_last_req_ns{0};
 
 struct ShotCapture {
@@ -1803,12 +1805,13 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
     return true;
 }
 
-void request_screenshot(int delay_frames) {
+void request_screenshot(int delay_frames, bool keep_hud) {
     const uint64_t now = plat::monotonic_ns();
     const uint64_t prev = g_shot_last_req_ns.load(std::memory_order_relaxed);
     if (now < prev + 600'000'000ull) return;
     if (g_shot_saving.load(std::memory_order_acquire)) return;
     g_shot_last_req_ns.store(now, std::memory_order_relaxed);
+    g_shot_keep_hud.store(keep_hud, std::memory_order_release);
     const int min_delay = g_cfg_shot_no_hud.load(std::memory_order_acquire) ? 1 : 0;
     g_shot_delay.store(std::max(min_delay, delay_frames), std::memory_order_release);
 }
@@ -1817,7 +1820,8 @@ bool present_screenshot_record(VkCommandBuffer cb, GpuImage& src, const int32_t*
     int delay = g_shot_delay.load(std::memory_order_acquire);
     if (delay < 0) return false;
     if (delay > 0) {
-        if (delay == 1 && g_cfg_shot_no_hud.load(std::memory_order_acquire)) {
+        if (delay == 1 && g_cfg_shot_no_hud.load(std::memory_order_acquire) &&
+            !g_shot_keep_hud.load(std::memory_order_acquire)) {
             shot_no_hud_arm(true);
         }
         g_shot_delay.fetch_sub(1, std::memory_order_acq_rel);
@@ -1828,7 +1832,8 @@ bool present_screenshot_record(VkCommandBuffer cb, GpuImage& src, const int32_t*
 
     GpuImage no_hud_src{};
     const bool have_no_hud = shot_no_hud_take(no_hud_src);
-    const bool use_no_hud = have_no_hud && g_cfg_shot_no_hud.load(std::memory_order_acquire);
+    const bool use_no_hud = have_no_hud && g_cfg_shot_no_hud.load(std::memory_order_acquire) &&
+                            !g_shot_keep_hud.load(std::memory_order_acquire);
     GpuImage& cap_src = use_no_hud ? no_hud_src : src;
 
     if (g_shot.pending || !g.pipeline || !g.render_pass || !cap_src.view || cap_src.levels != 1 ||
