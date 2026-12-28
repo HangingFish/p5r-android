@@ -28,7 +28,42 @@ public final class ScreenshotHelper {
     private static final String TAG = "P5R-SHOT";
     private static final String SUBFOLDER = "Persona 5 Royal";
 
+    private static volatile File sPortrait;
+    private static volatile long sPortraitUntil;
+    private static volatile boolean sTookPortrait;
+
     private ScreenshotHelper() {}
+
+    /** The next capture, if it comes soon, is cut down to a portrait and saved to this file instead. */
+    static void requestPortrait(File file) {
+        sPortraitUntil = android.os.SystemClock.uptimeMillis() + 4000;
+        sPortrait = file;
+    }
+
+    /** Native asks this after a capture, so it can skip the "screenshot saved" message. */
+    public static boolean tookPortrait() {
+        return sTookPortrait;
+    }
+
+    /** The right-hand part of the game picture, where a Confidant's detail screen shows their portrait. */
+    private static boolean savePortrait(Bitmap frame, File file) throws java.io.IOException {
+        int w = frame.getWidth(), h = frame.getHeight();
+        Bitmap cut = Bitmap.createBitmap(frame, Math.round(w * 0.595f), Math.round(h * 0.10f),
+                Math.round(w * 0.312f), Math.round(h * 0.60f));
+        File dir = file.getParentFile();
+        if (dir != null && !dir.exists()) dir.mkdirs();
+        // Keep the gallery out of this folder.
+        if (dir != null) new File(dir, ".nomedia").createNewFile();
+        // Written beside it first, so the pop-up never reads half a picture.
+        File part = new File(file.getPath() + ".part");
+        boolean written;
+        try (FileOutputStream out = new FileOutputStream(part)) {
+            written = cut.compress(Bitmap.CompressFormat.PNG, 100, out);
+        } finally {
+            cut.recycle();
+        }
+        return written && part.renameTo(file);
+    }
 
     public static boolean savePng(Context ctx, byte[] rgba, int width, int height) {
         if (ctx == null || rgba == null || width <= 0 || height <= 0) return false;
@@ -38,6 +73,10 @@ public final class ScreenshotHelper {
         try {
             bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             bmp.copyPixelsFromBuffer(ByteBuffer.wrap(rgba));
+            File portrait = sPortrait;
+            sPortrait = null;
+            sTookPortrait = portrait != null && android.os.SystemClock.uptimeMillis() < sPortraitUntil;
+            if (sTookPortrait) return savePortrait(bmp, portrait);
             String fileName = "P5R_" + new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(new Date()) + ".png";
 
             if (Build.VERSION.SDK_INT >= 29) {

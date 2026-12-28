@@ -77,6 +77,15 @@ public final class QuickMenuOverlay {
     }
     private static native void nativeTakeScreenshot();
 
+    /** A game-screen capture for the pop-up's portraits; see ScreenshotHelper.requestPortrait. */
+    static void takePortraitShot() {
+        try {
+            nativeTakeScreenshot();
+        } catch (Throwable t) {
+            Log.e("P5R-QM", "nativeTakeScreenshot failed", t);
+        }
+    }
+
     private static final int SCRIM_MAX_ALPHA = 138;
     private static final int DRAWER_CONTENT_DP = 330;
     private static final int DRAWER_TEAR_DP = 56;

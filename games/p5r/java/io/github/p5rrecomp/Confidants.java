@@ -10,7 +10,7 @@ import java.util.List;
 final class Confidants {
     static final class Entry {
         String name, person, arcanaName, progress;
-        int rank, points, need;
+        int arcana, rank, points, need;
     }
 
     static final class Stat {
@@ -47,6 +47,7 @@ final class Confidants {
         for (int[] p : numbers("confidants.txt", 5)) {
             int id = p[0], arcana = p[1];
             Entry e = new Entry();
+            e.arcana = arcana;
             e.rank = p[2];
             e.points = p[3];
             e.need = p[4];
