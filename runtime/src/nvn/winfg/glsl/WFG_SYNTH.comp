@@ -1,0 +1,112 @@
+#version 450
+// Frame synthesis for the P5R port. Replaces win-fg's synthesis pass; same bindings.
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(set = 0, binding = 0, std140) uniform U {
+    float flowScale; float alpha; float beta; float lambda;
+    float epsilon; float photoScale; float pad0; float pad1;
+    vec4 hudRect;
+} u;
+layout(set = 0, binding = 48, rgba8) uniform writeonly image2D uOut;
+layout(set = 0, binding = 32) uniform sampler2D uPrev;
+layout(set = 0, binding = 33) uniform sampler2D uCurr;
+layout(set = 0, binding = 34) uniform sampler2D uFlowToPrev; // at a current-frame pixel
+layout(set = 0, binding = 35) uniform sampler2D uFlowToCurr; // at a previous-frame pixel
+
+shared uint sBroken;
+
+vec2 invDim;
+
+float diff(vec3 a, vec3 b) {
+    vec3 d = abs(a - b);
+    return (d.r + 2.0 * d.g + d.b) * 0.25;
+}
+vec3 P(vec2 uv) { return textureLod(uPrev, uv, 0.0).rgb; }
+vec3 C(vec2 uv) { return textureLod(uCurr, uv, 0.0).rgb; }
+
+// Motion from the previous frame to the current one, in uv, from either field.
+vec2 limit(vec2 v) {
+    float m = length(v);
+    return m > 0.1 ? v * (0.1 / m) : v;
+}
+vec2 fwd(vec2 uv) { return limit(textureLod(uFlowToCurr, uv, 0.0).xy * u.flowScale * invDim); }
+vec2 bwd(vec2 uv) { return limit(textureLod(uFlowToPrev, uv, 0.0).xy * -u.flowScale * invDim); }
+
+// How badly the two frames disagree if the content at uv moves by v.
+float cost(vec2 uv, vec2 v) {
+    vec2 a = uv - v * u.alpha, b = uv + v * (1.0 - u.alpha);
+    vec2 o = vec2(2.5, 1.5) * invDim;
+    return (diff(P(a), C(b)) + diff(P(a + o), C(b + o)) + diff(P(a - o), C(b - o))) / 3.0;
+}
+
+// Pixel unchanged between the two frames: HUD, text, menus, letterbox, still scenery.
+bool still(vec2 uv) { return diff(P(uv), C(uv)) < 0.012; }
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dim = imageSize(uOut);
+    invDim = 1.0 / vec2(dim);
+
+    // Scene cuts, fades and flashes: probe a 16x16 grid over the whole screen. When most
+    // of it cannot be explained by motion, show the current frame instead of a smear.
+    if (gl_LocalInvocationIndex == 0u) sBroken = 0u;
+    barrier();
+    vec2 gp = (vec2(gl_LocalInvocationID.xy) + 0.5) / 16.0;
+    if (diff(P(gp), C(gp)) > 0.07) {
+        vec2 v = fwd(gp);
+        if (diff(P(gp - v * u.alpha), C(gp + v * (1.0 - u.alpha))) > 0.09) atomicAdd(sBroken, 1u);
+    }
+    barrier();
+    bool broken = sBroken > 110u;
+
+    if (gid.x >= dim.x || gid.y >= dim.y) return;
+    vec2 uv = (vec2(gid) + 0.5) * invDim;
+    vec3 prevC = P(uv), currC = C(uv);
+    vec4 r = u.hudRect;
+    bool inHud = r.x < r.z && r.y < r.w && float(gid.x) >= r.x && float(gid.x) < r.z
+                 && float(gid.y) >= r.y && float(gid.y) < r.w;
+    float change = diff(prevC, currC);
+    if (broken || inHud) {
+        imageStore(uOut, gid, vec4(currC, 1.0));
+        return;
+    }
+    if (change < 0.012) {
+        int same = int(still(uv + vec2(invDim.x, 0.0))) + int(still(uv - vec2(invDim.x, 0.0)))
+                 + int(still(uv + vec2(0.0, invDim.y))) + int(still(uv - vec2(0.0, invDim.y)));
+        if (same >= 2) {
+            imageStore(uOut, gid, vec4(currC, 1.0));
+            return;
+        }
+    }
+
+    // Pick the motion that makes the two frames agree best: both fields here, no motion,
+    // and the fields a little way off (which repairs ragged object edges).
+    vec2 best = fwd(uv);
+    float bestCost = cost(uv, best);
+    if (bestCost > 0.015) {
+        vec2 n = vec2(18.0, 12.0) * invDim;
+        vec2 f = vec2(110.0, 70.0) * invDim;  // beyond an object's edge: the camera's motion
+        vec2 cand[9] = vec2[9](bwd(uv), vec2(0.0), fwd(uv + n), fwd(uv - n),
+                               bwd(uv + vec2(-n.x, n.y)), bwd(uv + vec2(n.x, -n.y)),
+                               fwd(uv + vec2(f.x, 0.0)), fwd(uv - vec2(f.x, 0.0)), fwd(uv - vec2(0.0, f.y)));
+        for (int i = 0; i < 9; i++) {
+            if (length((cand[i] - best) / invDim) < 1.0) continue;
+            float c = cost(uv, cand[i]);
+            if (c + 0.004 < bestCost) { bestCost = c; best = cand[i]; }
+        }
+    }
+
+    vec2 a = uv - best * u.alpha, b = uv + best * (1.0 - u.alpha);
+    vec3 A = P(a), B = C(b);
+    float wa = 1.0 - u.alpha, wb = u.alpha;
+    // Do not drag static overlays (HUD) into the moving picture around them.
+    if (length(best / invDim) > 2.0) {
+        if (still(a) && !still(b)) wa = 0.0;
+        else if (still(b) && !still(a)) wb = 0.0;
+    }
+    vec3 warped = (A * wa + B * wb) / max(wa + wb, 1e-4);
+
+    float trust = 1.0 - smoothstep(0.05, 0.18, bestCost);
+    vec3 fallback = mix(mix(prevC, currC, u.alpha), currC, smoothstep(0.12, 0.3, change));
+    imageStore(uOut, gid, vec4(mix(fallback, warped, trust), 1.0));
+}

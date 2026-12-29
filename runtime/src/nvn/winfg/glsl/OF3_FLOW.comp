@@ -1,0 +1,110 @@
+#version 450
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, std140) uniform U
+{
+    float flowScale;
+    uint level;
+    uint pad0;
+    uint pad1;
+} _66;
+
+layout(set = 0, binding = 48, rgba16f) uniform writeonly image2D uFlow;
+layout(set = 0, binding = 34) uniform sampler2D uPredictor;
+layout(set = 0, binding = 32) uniform sampler2D uLumaPrev;
+layout(set = 0, binding = 33) uniform sampler2D uLumaCurr;
+
+void main()
+{
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 dim = imageSize(uFlow);
+    bool _32 = gid.x >= dim.x;
+    bool _42;
+    if (!_32)
+    {
+        _42 = gid.y >= dim.y;
+    }
+    else
+    {
+        _42 = _32;
+    }
+    if (_42)
+    {
+        return;
+    }
+    vec2 invDim = vec2(1.0) / vec2(dim);
+    vec2 uv = (vec2(gid) + vec2(0.5)) * invDim;
+    float toLevel = exp2(-float(_66.level));
+    vec2 predFull = textureLod(uPredictor, uv, 0.0).xy;
+    vec2 predLevel = predFull * toLevel;
+    float bestSad = 3.4028234663852885981170418348452e+38;
+    vec2 bestDisp = predLevel;
+    for (int sy = -3; sy <= 3; sy++)
+    {
+        for (int sx = -3; sx <= 3; sx++)
+        {
+            vec2 cand = predLevel + vec2(float(sx), float(sy));
+            float sad = 0.0;
+            for (int by = -1; by <= 1; by++)
+            {
+                for (int bx = -1; bx <= 1; bx++)
+                {
+                    vec2 bo = vec2(float(bx), float(by));
+                    float p = textureLod(uLumaPrev, uv + (bo * invDim), 0.0).x;
+                    float c = textureLod(uLumaCurr, uv + ((bo + cand) * invDim), 0.0).x;
+                    sad += abs(p - c);
+                }
+            }
+            sad += (0.006000000052154064178466796875 * (abs(float(sx)) + abs(float(sy))));
+            if (sad < bestSad)
+            {
+                bestSad = sad;
+                bestDisp = cand;
+            }
+        }
+    }
+    if (true)  // sub-pixel step at every level
+    {
+        float sadC = bestSad;
+        float sadXm = 0.0;
+        float sadXp = 0.0;
+        float sadYm = 0.0;
+        float sadYp = 0.0;
+        for (int by_1 = -1; by_1 <= 1; by_1++)
+        {
+            for (int bx_1 = -1; bx_1 <= 1; bx_1++)
+            {
+                vec2 bo_1 = vec2(float(bx_1), float(by_1));
+                float p_1 = textureLod(uLumaPrev, uv + (bo_1 * invDim), 0.0).x;
+                vec2 candXm = bestDisp + vec2(-1.0, 0.0);
+                vec2 candXp = bestDisp + vec2(1.0, 0.0);
+                vec2 candYm = bestDisp + vec2(0.0, -1.0);
+                vec2 candYp = bestDisp + vec2(0.0, 1.0);
+                sadXm += abs(p_1 - textureLod(uLumaCurr, uv + ((bo_1 + candXm) * invDim), 0.0).x);
+                sadXp += abs(p_1 - textureLod(uLumaCurr, uv + ((bo_1 + candXp) * invDim), 0.0).x);
+                sadYm += abs(p_1 - textureLod(uLumaCurr, uv + ((bo_1 + candYm) * invDim), 0.0).x);
+                sadYp += abs(p_1 - textureLod(uLumaCurr, uv + ((bo_1 + candYp) * invDim), 0.0).x);
+            }
+        }
+        sadXm += 0.006000000052154064178466796875;
+        sadXp += 0.006000000052154064178466796875;
+        sadYm += 0.006000000052154064178466796875;
+        sadYp += 0.006000000052154064178466796875;
+        float dx = 0.0;
+        float dy = 0.0;
+        float denomX = (sadXm - (2.0 * sadC)) + sadXp;
+        float denomY = (sadYm - (2.0 * sadC)) + sadYp;
+        if (denomX > 9.9999999747524270787835121154785e-07)
+        {
+            dx = clamp((0.5 * (sadXm - sadXp)) / denomX, -0.5, 0.5);
+        }
+        if (denomY > 9.9999999747524270787835121154785e-07)
+        {
+            dy = clamp((0.5 * (sadYm - sadYp)) / denomY, -0.5, 0.5);
+        }
+        bestDisp += vec2(dx, dy);
+    }
+    vec2 flowFull = bestDisp * exp2(float(_66.level));
+    imageStore(uFlow, gid, vec4(flowFull, 0.0, 0.0));
+}
+
