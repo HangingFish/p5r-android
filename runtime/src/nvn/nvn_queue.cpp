@@ -623,7 +623,6 @@ void WindowSetPresentInterval(CPU& c) {
 // it the game runs as fast as it can once it is faster than 60 fps. A late frame is not snapped to the next vsync
 // (an 18 ms frame stays 18 ms, not 33). NX_NO_FRAME_LIMIT=1: unpaced.
 std::atomic<uint64_t> g_pace_period_ns{0};  // for frame generation
-uint64_t present_pace_period_ns() { return g_pace_period_ns.load(std::memory_order_relaxed); }
 
 void pace_present(int interval) {
     static const bool off = std::getenv("NX_NO_FRAME_LIMIT") != nullptr;
@@ -735,6 +734,9 @@ void WindowSetCrop(CPU& c) {
 }
 
 }  // namespace
+
+// Outside the unnamed namespace: nvn_framegen.cpp calls it (declared in nvn_vk.h).
+uint64_t present_pace_period_ns() { return g_pace_period_ns.load(std::memory_order_relaxed); }
 
 NX_HLE("nvnWindowSetCrop", WindowSetCrop);
 NX_HLE("nvnSyncInitialize", SyncInitialize);
