@@ -622,9 +622,13 @@ void WindowSetPresentInterval(CPU& c) {
 // one. On the Switch the texture-available sync of the next acquire does this; ours is signaled at once, so without
 // it the game runs as fast as it can once it is faster than 60 fps. A late frame is not snapped to the next vsync
 // (an 18 ms frame stays 18 ms, not 33). NX_NO_FRAME_LIMIT=1: unpaced.
+std::atomic<uint64_t> g_pace_period_ns{0};  // for frame generation
+uint64_t present_pace_period_ns() { return g_pace_period_ns.load(std::memory_order_relaxed); }
+
 void pace_present(int interval) {
     static const bool off = std::getenv("NX_NO_FRAME_LIMIT") != nullptr;
     static uint64_t next = 0;
+    g_pace_period_ns.store(off || interval <= 0 ? 0 : uint64_t(interval) * display_period_ns(), std::memory_order_relaxed);
     if (off || interval <= 0) return;
     uint64_t now = plat::monotonic_ns();
     if (next > now) plat::sleep_ns(next - now), now = plat::monotonic_ns();

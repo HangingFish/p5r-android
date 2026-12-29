@@ -192,6 +192,14 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
 void present_pass_release();  // its views of the swapchain images, before the swapchain is destroyed
 bool present_pass_failed();   // the pass could not be made: frames are blitted, upright
 GpuImage* present_pass_test_target();  // NX_PRESENT_TEST: an offscreen "display" for the pass (headless dumps)
+void present_forget_sets();  // cached sets name image views: call after destroying a presented image
+// nvn_framegen.cpp: NX_FRAMEGEN=1, a generated picture before each real one.
+bool framegen_enabled();
+bool framegen_prepare(const GpuImage& src, uint64_t refresh_ns, bool* generate);
+GpuImage* framegen_record(VkCommandBuffer cb, GpuImage& src, bool generate);
+uint64_t framegen_half_interval_ns();
+void framegen_release();
+uint64_t present_pace_period_ns();  // nvn_queue.cpp: how far apart the game's presents are paced (0: unpaced)
 // nvn_bc.cpp: BC textures decoded on the CPU where the GPU has no textureCompressionBC (NX_FORCE_BC_DECODE=1 anyway).
 bool bc_host_decode(uint32_t nvn_format);         // a BC format this device cannot sample
 bool bc_astc_transcode(uint32_t nvn_format);      // BC1/BC1a/BC3/BC7 transcoded to native ASTC 4x4 on Mali

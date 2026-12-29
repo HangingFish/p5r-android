@@ -1489,6 +1489,11 @@ bool make_pipeline(VkFormat format) {
 
 }  // namespace
 
+void present_forget_sets() {
+    std::memset(g.set_cache, 0, sizeof g.set_cache);
+    g.set_cache_next = 0;
+}
+
 void present_reload_live_settings() {
     g_present_cfg_gen.fetch_add(1, std::memory_order_release);
 }
