@@ -25,10 +25,6 @@
 
 #include <nx/game.h>
 
-namespace nx {
-uint64_t display_period_ns();  // hle_vi.cpp
-}
-
 namespace nx::nvn {
 
 using namespace nx::vk;
@@ -62,9 +58,6 @@ bool g_list_restart = false;  // VK_EXT_primitive_topology_list_restart (P5R's p
 // VK_GOOGLE_display_timing: each present carries an id; its frame's origin (the game's logic time, frame_origin_ns)
 // waits here until the driver says when the picture reached the screen.
 PFN_vkGetPastPresentationTimingGOOGLE g_past_timing = nullptr;
-PFN_vkGetRefreshCycleDurationGOOGLE g_refresh_cycle = nullptr;
-bool g_sc_framegen = false;       // the swapchain was made for frame generation (FIFO)
-uint64_t g_sc_refresh_ns = 0;     // the display's refresh, for frame generation
 uint32_t g_present_id = 0;
 struct PresentOrigin { uint32_t id = 0; uint64_t origin = 0; };
 PresentOrigin g_present_origins[64];
@@ -622,9 +615,6 @@ bool init() {
                                    gdpa(g_device, "vkGetPastPresentationTimingGOOGLE"))
                              : nullptr;
         log("nvn/vk: display timing %s", g_past_timing ? "on (the picture's real latency)" : "not loaded");
-        g_refresh_cycle = gdpa ? reinterpret_cast<PFN_vkGetRefreshCycleDurationGOOGLE>(
-                                     gdpa(g_device, "vkGetRefreshCycleDurationGOOGLE"))
-                               : nullptr;
     }
     if (indirect_count_core || indirect_count_ext) {
         if (gdpa) {
@@ -745,9 +735,7 @@ bool make_swapchain() {
     if (!extent.width || !extent.height) return false;  // minimized
     VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     ci.surface = g_surface;
-    // Frame generation queues two pictures per game frame and needs both shown: FIFO and one more image.
-    g_sc_framegen = framegen_enabled();
-    ci.minImageCount = std::max(caps.minImageCount, 3u) + (g_sc_framegen ? 1 : 0);
+    ci.minImageCount = std::max(caps.minImageCount, 3u);
     if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
     ci.imageFormat = g_sc_format;
     ci.imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
@@ -790,7 +778,7 @@ bool make_swapchain() {
     std::vector<VkPresentModeKHR> modes(modes_n);
     p_vkGetPhysicalDeviceSurfacePresentModesKHR(g_physical, g_surface, &modes_n, modes.data());
     auto has = [&](VkPresentModeKHR m) { return std::find(modes.begin(), modes.end(), m) != modes.end(); };
-    if (!std::getenv("NX_FIFO") && !g_sc_framegen) {  // MAILBOX would drop the generated picture
+    if (!std::getenv("NX_FIFO")) {
         if (has(VK_PRESENT_MODE_MAILBOX_KHR))
             ci.presentMode = VK_PRESENT_MODE_MAILBOX_KHR;
         else if (has(VK_PRESENT_MODE_FIFO_RELAXED_KHR))
@@ -808,10 +796,6 @@ bool make_swapchain() {
     p_vkGetSwapchainImagesKHR(g_device, g_swapchain, &n, g_sc_images.data());
     g_sc_extent = extent;
     g_sc_transform = ci.preTransform;
-    g_sc_refresh_ns = nx::display_period_ns();
-    if (VkRefreshCycleDurationGOOGLE cycle{}; g_refresh_cycle &&
-        g_refresh_cycle(g_device, g_swapchain, &cycle) == VK_SUCCESS && cycle.refreshDuration > 1'000'000ull)
-        g_sc_refresh_ns = cycle.refreshDuration;
     if (n > 8) log("nvn/vk: %u swapchain images: more than the 8 present semaphores (nvn_frames.cpp)", n);
     bool drawn = pass && present_pass_targets(g_sc_format, g_sc_images, extent, ci.preTransform);
     if (pass && !drawn && present_pass_failed()) {  // the pass is out: an upright swapchain for the blit
@@ -1162,49 +1146,9 @@ std::atomic<uint64_t> g_replay_presents{0};
 
 uint64_t picture_latency_ns() { return g_picture_latency.load(std::memory_order_relaxed); }
 
-namespace {
-
-// A submit of its own for the picture between the previous frame and src, and its present, ahead of src's. Returns
-// when it was presented, or 0 when there was none (src is then only kept for next time).
-uint64_t present_generated(GpuImage& src, const int32_t* crop) {
-    bool generate = false;
-    if (!framegen_prepare(src, g_sc_refresh_ns, &generate)) return 0;
-    uint32_t index = 0;
-    VkSemaphore acquired = VK_NULL_HANDLE;
-    if (generate) {
-        acquired = frame_acquire_semaphore();
-        const VkResult r = p_vkAcquireNextImageKHR(g_device, g_swapchain, 100'000'000ull, acquired, VK_NULL_HANDLE, &index);
-        generate = r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR;  // out of date: the real frame's acquire handles it
-    }
-    if (!generate) {  // recorded with the real frame: keep the history only
-        if (begin()) {
-            framegen_record(g_cb, src, false);
-            frame_submit(VK_NULL_HANDLE, VK_NULL_HANDLE, {}, false);
-        }
-        return 0;
-    }
-    if (!begin()) return 0;
-    GpuImage* made = framegen_record(g_cb, src, true);
-    if (!made || !present_pass_record(g_cb, *made, crop, index)) {  // acquired: it still has to be presented
-        GpuImage dst;
-        dst.image = g_sc_images[index];
-        transition(g_cb, dst, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
-    }
-    VkSemaphore rendered = frame_rendered_semaphore(index);
-    frame_submit(acquired, rendered, {}, false);
-    VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-    pi.waitSemaphoreCount = 1, pi.pWaitSemaphores = &rendered;
-    pi.swapchainCount = 1, pi.pSwapchains = &g_swapchain, pi.pImageIndices = &index;
-    const uint64_t at = plat::monotonic_ns();
-    p_vkQueuePresentKHR(g_queue, &pi);
-    return at;
-}
-
-}  // namespace
-
 void gpu_present(uint64_t texture, const int32_t* crop, uint64_t origin_ns) {
     plat::perf_hint_thread();  // the thread that presents takes part in the frame (perf_hint.cpp)
-    std::unique_lock lk(g_gpu);
+    std::lock_guard lk(g_gpu);
     PresentTimer timer;
     drain_objects();  // under the GPU lock, as in gpu_submit
     if (!init()) return;
@@ -1223,10 +1167,16 @@ void gpu_present(uint64_t texture, const int32_t* crop, uint64_t origin_ns) {
         if (!make_surface()) return;
     }
     if (!g_swapchain && !make_swapchain()) return;
-    if (g_sc_framegen != framegen_enabled()) {  // switched in the Quick Menu
-        if (g_sc_framegen) framegen_release();
-        if (!make_swapchain()) return;
+    uint32_t index = 0;
+    VkSemaphore acquired = async_gpu() ? frame_acquire_semaphore() : g_acquired;
+    VkResult r = p_vkAcquireNextImageKHR(g_device, g_swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &index);
+    if (r == VK_ERROR_OUT_OF_DATE_KHR) {
+        make_swapchain();
+        return;
     }
+    if (!check(r, "vkAcquireNextImageKHR") || !begin()) return;
+    static uint64_t probes = 0;
+    gpu_probe_record(g_cb, ++probes);  // NX_GPU_PROBE (nvn_gpu_probe.cpp)
     GpuImage* src = image_of(texture);
     int32_t hud_crop[4];  // NX_HUD_1080: the window texture is 3/2 of its guest size, and so is the crop
     if (src && src->hud && crop) {
@@ -1249,20 +1199,6 @@ void gpu_present(uint64_t texture, const int32_t* crop, uint64_t origin_ns) {
             src->present_crop_h = int32_t(src->height);
         }
     }
-    const uint64_t generated_at =
-        src && g_sc_framegen && async_gpu() && present_pass_wanted() && !present_pass_failed()
-            ? present_generated(*src, crop)
-            : 0;
-    uint32_t index = 0;
-    VkSemaphore acquired = async_gpu() ? frame_acquire_semaphore() : g_acquired;
-    VkResult r = p_vkAcquireNextImageKHR(g_device, g_swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, &index);
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) {
-        make_swapchain();
-        return;
-    }
-    if (!check(r, "vkAcquireNextImageKHR") || !begin()) return;
-    static uint64_t probes = 0;
-    gpu_probe_record(g_cb, ++probes);  // NX_GPU_PROBE (nvn_gpu_probe.cpp)
     GpuImage dst;
     dst.image = g_sc_images[index];
     dst.format = g_sc_format;
@@ -1325,19 +1261,11 @@ void gpu_present(uint64_t texture, const int32_t* crop, uint64_t origin_ns) {
     pi.pImageIndices = &index;
     VkPresentTimeGOOGLE when{0, 0};
     VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE};
-    if (g_past_timing && (origin_ns || generated_at)) {
+    if (g_past_timing && origin_ns) {
         when.presentID = ++g_present_id;
         g_present_origins[when.presentID % 64] = {when.presentID, origin_ns};
-        // After a generated picture, the real one waits its turn on the display (a little early: the refresh rounds up).
-        if (generated_at) when.desiredPresentTime = generated_at + framegen_half_interval_ns() * 3 / 4;
         times.swapchainCount = 1, times.pTimes = &when;
         pi.pNext = &times;
-    } else if (generated_at) {  // no display timing: wait here, without holding the GPU lock
-        const uint64_t until = generated_at + framegen_half_interval_ns();
-        const uint64_t now = plat::monotonic_ns();
-        lk.unlock();
-        if (until > now) plat::sleep_ns(until - now);
-        lk.lock();
     }
     r = p_vkQueuePresentKHR(g_queue, &pi);
     if (g_past_timing && origin_ns && r >= 0 && (when.presentID & 7) == 0) {  // the pictures that reached the screen since the last present
