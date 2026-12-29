@@ -915,7 +915,7 @@ void game::after_init() {
         log("p5r: nnMain or the frame interval setter not found: the game's own 30 fps");
     }
 }
-static constexpr const char* kPerfBuildTag = "1.5.2";
+static constexpr const char* kPerfBuildTag = "1.6.0";
 
 void game::renderer_start() {
     static std::atomic<bool> started{false};
