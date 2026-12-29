@@ -804,20 +804,6 @@ public class Launcher extends Activity {
                 new String[] {"30", "60"},
                 new String[] {"30 FPS", "60 FPS"},
                 new String[] {"30 FPS", "60 FPS"}, 0, false));
-        options.add(new Option(TAB_PERFORMANCE, "NX_FRAMEGEN",
-                "Generacion de fotogramas", "Frame Generation",
-                "Muestra 60 imagenes desde 30 FPS; gasta mas GPU y bateria. Usar con el limite de 30 FPS",
-                "Shows 60 pictures from 30 FPS; uses more GPU and battery. Use with the 30 FPS cap",
-                new String[] {"0", "1"},
-                new String[] {"NO", "SÍ"},
-                new String[] {"OFF", "ON"}, 0, false));
-        options.add(new Option(TAB_PERFORMANCE, "NX_FRAMEGEN_QUALITY",
-                "Calidad de fotogramas generados", "Frame Gen Quality",
-                "Ligera gasta menos; Alta deforma menos en movimiento",
-                "Light costs the least; High warps less in motion",
-                new String[] {"2", "1", "0"},
-                new String[] {"LIGERA", "MEDIA", "ALTA"},
-                new String[] {"LIGHT", "BALANCED", "HIGH"}, 1, false));
         options.add(new Option(TAB_PERFORMANCE, "NX_REPLAY_THREAD",
                 "Hilo de replay asíncrono", "Async Replay Thread",
                 "Reparte el trabajo grafico entre varios nucleos del procesador para mejorar los FPS",
@@ -2104,18 +2090,6 @@ public class Launcher extends Activity {
                         openExternalUrl("https://github.com/Chakeyy/p5r-android");
                     }
                 }, null, null, true);
-
-        addActionRow(list,
-                t("Generacion de fotogramas", "Frame Generation"),
-                t("The412Banner - motor Win-FG (MIT); flujo optico basado en AMD FidelityFX FSR3 (MIT)",
-                        "The412Banner - Win-FG engine (MIT); optical flow based on AMD FidelityFX FSR3 (MIT)"),
-                "GITHUB",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        openExternalUrl("https://github.com/The412Banner/win-fg");
-                    }
-                }, null, null, false);
 
         addActionRow(list,
                 t("Port original de P5R Android", "Upstream P5R Android Port"),

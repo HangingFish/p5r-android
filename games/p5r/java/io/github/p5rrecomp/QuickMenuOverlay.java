@@ -891,30 +891,6 @@ public final class QuickMenuOverlay {
         // ---- DISPLAY ----
         addSectionHeader(list, t("PANTALLA", "DISPLAY"));
 
-        addOptionRow(list, "Frame Generation", "Fotogramas extra",
-                new String[] {"0", "1"},
-                new String[] {"OFF", "ON"},
-                new String[] {"NO", "SÍ"},
-                "1".equals(config.get("NX_FRAMEGEN")) ? 1 : 0, true, new OnPick() {
-                    @Override
-                    public void onPick(int idx, String val) {
-                        applySingle("NX_FRAMEGEN", val);
-                    }
-                });
-
-        String[] fgQualities = {"2", "1", "0"};
-        addOptionRow(list, "Frame Gen Quality", "Calidad fotog.",
-                fgQualities,
-                new String[] {"LIGHT", "MID", "HIGH"},
-                new String[] {"LIGERA", "MEDIA", "ALTA"},
-                indexOf(fgQualities, config.get("NX_FRAMEGEN_QUALITY"), 1),
-                true, new OnPick() {
-                    @Override
-                    public void onPick(int idx, String val) {
-                        applySingle("NX_FRAMEGEN_QUALITY", val);
-                    }
-                });
-
         String fpsMode = config.get("NX_FPS_MODE");
         if (fpsMode == null && "1".equals(config.get("NX_SHOW_FPS"))) fpsMode = "simple";
         addOptionRow(list, "Perf Overlay", "Overlay FPS",

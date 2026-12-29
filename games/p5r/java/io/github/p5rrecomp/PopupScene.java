@@ -24,7 +24,8 @@ final class PopupScene {
             SFX_DENY = 6, SFX_SNAP = 7;
     static final int KEY_UP = 0, KEY_DOWN = 1, KEY_LEFT = 2, KEY_RIGHT = 3, KEY_CONFIRM = 4, KEY_BACK = 5,
             KEY_SNAP = 6, KEY_SORT = 7, KEY_TAB_PREV = 8, KEY_TAB_NEXT = 9;
-    static final int TAB_LINKS = 0, TAB_WHO = 1, TAB_STATS = 2;
+    static final int TAB_LINKS = 0, TAB_WHO = 1, TAB_STATS = 2, TAB_NEG = 3;
+    private static final int TABS = 4;
 
     interface Host {
         void sfx(int id);
@@ -55,7 +56,7 @@ final class PopupScene {
     private static final float LIST_TOP = 134f, ROW = 66f, LIST_BOTTOM = 628f;
 
     private static final int HIT_TAB = 0, HIT_ROW = 1, HIT_DAY = 2, HIT_CARD = 3, HIT_STAT = 4, HIT_SNAP = 5,
-            HIT_SORT = 6, HIT_MUTE = 7, HIT_CLOSE = 8;
+            HIT_SORT = 6, HIT_MUTE = 7, HIT_CLOSE = 8, HIT_MOOD = 9;
 
     private static final class Hit {
         final RectF box;
@@ -79,7 +80,7 @@ final class PopupScene {
     private List<Confidants.Stat> stats = new ArrayList<Confidants.Stat>();
     private int today = -1, time = 0;
 
-    private int tab = TAB_LINKS, selected = 0, stat = 0, whoOffset = 0, whoCard = 0;
+    private int tab = TAB_LINKS, selected = 0, stat = 0, whoOffset = 0, whoCard = 0, mood = 0;
     private boolean readyFirst = false;
     private long now, openAt, selectAt, tabAt = -10000, closeAt = -1, snapAt = -10000, toastAt = -10000, frameAt;
     private int tabDirection = 1, fromTab = 0;
@@ -236,10 +237,10 @@ final class PopupScene {
                 close();
                 break;
             case KEY_TAB_PREV:
-                goTab((tab + 2) % 3);
+                goTab((tab + TABS - 1) % TABS);
                 break;
             case KEY_TAB_NEXT:
-                goTab((tab + 1) % 3);
+                goTab((tab + 1) % TABS);
                 break;
             case KEY_UP:
             case KEY_DOWN: {
@@ -251,6 +252,8 @@ final class PopupScene {
                     stat = (stat + step + stats.size()) % stats.size();
                     selectAt = now;
                     host.sfx(SFX_MOVE);
+                } else if (tab == TAB_NEG) {
+                    pickMood((mood + step + 4) % 4);
                 } else if (tab == TAB_WHO) {
                     int n = whoList(DAY_SLOT).size() + whoList(NIGHT_SLOT).size();
                     if (n > 0) {
@@ -265,8 +268,10 @@ final class PopupScene {
                 int step = key == KEY_LEFT ? -1 : 1;
                 if (tab == TAB_WHO) {
                     pickDay((whoOffset + step + 7) % 7);
+                } else if (tab == TAB_NEG) {
+                    pickMood((mood + step + 4) % 4);
                 } else {
-                    goTab((tab + step + 3) % 3);
+                    goTab((tab + step + TABS) % TABS);
                 }
                 break;
             }
@@ -290,6 +295,9 @@ final class PopupScene {
             Hit h = hits.get(i);
             if (!h.box.contains(x, y)) continue;
             switch (h.kind) {
+                case HIT_MOOD:
+                    pickMood(h.arg);
+                    break;
                 case HIT_TAB:
                     goTab(h.arg);
                     break;
@@ -343,6 +351,13 @@ final class PopupScene {
         if (offset == whoOffset) return;
         whoOffset = offset;
         whoCard = 0;
+        selectAt = now;
+        host.sfx(SFX_MOVE);
+    }
+
+    private void pickMood(int next) {
+        if (next == mood) return;
+        mood = next;
         selectAt = now;
         host.sfx(SFX_MOVE);
     }
@@ -559,7 +574,8 @@ final class PopupScene {
         if (change >= 1f) shown = tab;
         if (shown == TAB_LINKS) drawLinks(c);
         else if (shown == TAB_WHO) drawWho(c);
-        else drawStats(c);
+        else if (shown == TAB_STATS) drawStats(c);
+        else drawNegotiation(c);
 
         drawHeader(c);
         drawFooter(c);
@@ -587,11 +603,15 @@ final class PopupScene {
 
     private void drawHeader(Canvas c) {
         String[] names = {t("CONFIDENTES", "CONFIDANTS"), t("QUIÉN ESTÁ LIBRE", "WHO'S FREE"),
-                t("PERFIL SOCIAL", "SOCIAL STATS")};
+                t("PERFIL SOCIAL", "SOCIAL STATS"), t("NEGOCIAR", "NEGOTIATE")};
+        // Shrink the tabs when the four of them would run under the date.
+        float total = 0;
+        for (int i = 0; i < names.length; i++) total += measure(names[i], i == tab ? 52 : 38, display) + 70;
+        float scale = Math.min(1f, 1210f / total);
         float x = 48;
         for (int i = 0; i < names.length; i++) {
             boolean on = i == tab;
-            float size = on ? 52 : 38;
+            float size = (on ? 52 : 38) * scale;
             float w = measure(names[i], size, display) + 44;
             c.save();
             if (on) {
@@ -1164,5 +1184,59 @@ final class PopupScene {
             }
             hits.add(new Hit(x - 6, y, x + 800, y + 96, HIT_STAT, i));
         }
+    }
+
+    // ------------------------------------------------------------------ Shadow negotiation
+
+    /** Draws the page for talking a Shadow into joining: its personality picks the tone to answer in. */
+    private void drawNegotiation(Canvas c) {
+        String[] moods = {t("ANIMADA", "UPBEAT"), t("TÍMIDA", "TIMID"), t("IRRITABLE", "IRRITABLE"),
+                t("SOMBRÍA", "GLOOMY")};
+        String[] pick = {t("GRACIOSA", "FUNNY"), t("AMABLE", "KIND"), t("SERIA", "SERIOUS"), t("VAGA", "VAGUE")};
+        String[] how = {
+                t("Bromea y síguele el juego.", "Joke around and play along."),
+                t("Sé suave y tranquilízala.", "Be gentle and reassuring."),
+                t("Ve al grano, sin bromas.", "Be straight and direct. No joking."),
+                t("No te comprometas: quizá, quién sabe.", "Stay noncommittal: maybe, who knows.")};
+        String[] avoid = {t("SERIA  /  VAGA", "SERIOUS  /  VAGUE"), t("VAGA  /  GRACIOSA", "VAGUE  /  FUNNY"),
+                t("VAGA  /  AMABLE", "VAGUE  /  KIND"), t("SERIA  /  GRACIOSA", "SERIOUS  /  FUNNY")};
+
+        text(c, t("LA SOMBRA ES...", "THE SHADOW IS..."), 56, 166, 40, PAPER, display, Paint.Align.LEFT);
+        for (int i = 0; i < 4; i++) {
+            float y = 188 + i * 108;
+            boolean on = i == mood;
+            float x = 48 + (1f - back(since(Math.max(openAt, tabAt) + 100 + i * 50, 260f))) * -600f + i * 6;
+            if (on) {
+                poly(c, RED, x + 10, y + 12, x + 500 + jit(130, 4), y + 2, x + 478, y + 96, x + 4, y + 98);
+                poly(c, PAPER, x - 6, y + 4, x + 486, y - 2 + jit(131, 3), x + 466, y + 86, x + 4, y + 88);
+            } else {
+                poly(c, SLATE, x, y + 8, x + 450, y + 4, x + 436, y + 88, x - 4, y + 86);
+            }
+            text(c, moods[i], x + 30, y + 66, on ? 64 : 52, on ? INK : PAPER, display, Paint.Align.LEFT);
+            hits.add(new Hit(x - 8, y, x + 500, y + 100, HIT_MOOD, i));
+        }
+
+        float grow = back(since(Math.max(selectAt, openAt + 160), 320f));
+        burst(c, 1070, 310, 330, 265, 18, now / 5200f, 0x88000000);
+        text(c, t("RESPONDE ALGO", "SAY SOMETHING"), 1060, 208, 46, PAPER, display, Paint.Align.CENTER);
+        c.save();
+        c.rotate(-4f, 1070, 310);
+        c.scale(0.7f + 0.3f * grow, 0.7f + 0.3f * grow, 1070, 310);
+        poly(c, RED, 744, 246 + jit(132, 4), 1412, 224, 1386, 390, 762, 400 + jit(133, 4));
+        poly(c, PAPER, 728, 232, 1394 + jit(134, 3), 214, 1370, 374, 748, 388);
+        float size = 160, width = measure(pick[mood], size, display);
+        if (width > 560) size *= 560 / width;
+        text(c, pick[mood], 1063, 300 + size * 0.36f, size, INK, display, Paint.Align.CENTER);
+        c.restore();
+        text(c, how[mood], 1060, 452, 38, PAPER, body, Paint.Align.CENTER);
+
+        poly(c, INK, 700, 488, 1420, 480 + jit(135, 3), 1400, 576, 712, 584);
+        poly(c, RED, 716, 500, 908, 497, 896, 562, 724, 566);
+        text(c, t("EVITA", "AVOID"), 812, 547, 46, PAPER, display, Paint.Align.CENTER);
+        fit(c, avoid[mood], 936, 549, 52, 440, PAPER, display);
+
+        text(c, t("Mira su personalidad al acorralarla. Las frases cambian; el tono no.",
+                "Check its personality at the hold up. The wording changes, the tone doesn't."),
+                1060, 618, 28, PAPER, body, Paint.Align.CENTER);
     }
 }
