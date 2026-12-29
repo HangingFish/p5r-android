@@ -2580,6 +2580,8 @@ extern "C" void android_main(android_app* app) {
         unsetenv("NX_DRS");
         unsetenv("NX_ENABLE_LOG");
         unsetenv("NX_FPS_CAP");
+        unsetenv("NX_FRAMEGEN");
+        unsetenv("NX_FRAMEGEN_QUALITY");
         unsetenv("NX_FSR");
         unsetenv("NX_GAMEPAD_LAYOUT");
         unsetenv("NX_HUD_1080");
