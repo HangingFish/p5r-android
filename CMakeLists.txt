@@ -182,6 +182,8 @@ set(NX_RUNTIME_SOURCES
     runtime/src/nvn/nvn_spirv_clip.cpp
     runtime/src/nvn/nvn_ultrawide.cpp
     runtime/src/nvn/nvn_present.cpp
+    runtime/src/nvn/nvn_framegen.cpp
+    runtime/src/nvn/winfg/framegen.cpp
     runtime/src/nvn/nvn_bc.cpp
     runtime/src/nvn/nvn_bc_gpu.cpp
     runtime/src/nvn/nvn_draw.cpp

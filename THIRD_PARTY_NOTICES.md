@@ -109,3 +109,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## win-fg (frame generation)
+
+`runtime/src/nvn/winfg/`: from https://github.com/The412Banner/win-fg 0.3.0, MIT, (c) 2026 The412Banner. Includes shaders adapted from AMD FidelityFX SDK (MIT). License texts are in that folder. Changed in this fork: the synthesis pass is replaced (`winfg/glsl/WFG_SYNTH.comp`), the flow is refined to sub-pixel at every level (`winfg/glsl/OF3_FLOW*.comp`), the two motion fields are bound the right way round, and descriptor sets are written once so frames can stay in flight.
